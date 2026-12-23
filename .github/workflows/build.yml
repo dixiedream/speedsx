@@ -1,8 +1,6 @@
 name: Zig CI
 
 on:
-  push:
-    tags: ["v*"]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -18,35 +16,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux x86_64
           - os: ubuntu-latest
             arch: x86_64
             zig_target: x86_64-linux-gnu
             asset_id: linux-x86_64
             cross_target: false
 
-          # Linux ARM64 (native arm64 runner)
           - os: ubuntu-24.04-arm
             arch: aarch64
             zig_target: aarch64-linux-gnu
             asset_id: linux-aarch64
             cross_target: false
 
-          # macOS Intel
           - os: macos-15-intel
             arch: x86_64
             zig_target: x86_64-macos
             asset_id: macos-x86_64
             cross_target: false
 
-          # macOS Apple Silicon
           - os: macos-latest
             arch: aarch64
             zig_target: aarch64-macos
             asset_id: macos-aarch64
             cross_target: false
 
-          # Windows x86_64 (MinGW; explicit target matches MSYS2 SDL2)
           - os: windows-latest
             arch: x86_64
             zig_target: x86_64-windows-gnu
@@ -56,22 +49,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
-      - name: Set release-like CI package id
-        id: ci_pkg
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "release_like=true" >> "$GITHUB_OUTPUT"
-            echo "package_id=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
-            echo "artifact_kind=release" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_HEAD_REF" == feature/* ]]; then
-            echo "release_like=true" >> "$GITHUB_OUTPUT"
-            echo "package_id=snapshot-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-            echo "artifact_kind=snapshot" >> "$GITHUB_OUTPUT"
-          else
-            echo "release_like=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Cache Zig
         uses: actions/cache@v5
@@ -145,99 +122,15 @@ jobs:
         with:
           version: 0.17.0
 
-      - name: Clean build directories (release-like CI)
-        if: steps.ci_pkg.outputs.release_like == 'true'
-        shell: bash
-        run: rm -rf .zig-cache zig-out
-
       - name: Build
         shell: bash
         run: |
-          OPTS=()
-          if [[ "${{ steps.ci_pkg.outputs.release_like }}" == "true" ]]; then
-            OPTS+=(-Doptimize=ReleaseFast -Dstrip=true)
-          fi
           TARGET_ARGS=()
           if [[ "${{ matrix.cross_target }}" == "true" ]]; then
             TARGET_ARGS=(-Dtarget=${{ matrix.zig_target }})
           fi
-          zig build "${TARGET_ARGS[@]}" "${OPTS[@]}"
+          zig build "${TARGET_ARGS[@]}"
 
       - name: Run core unit tests
         shell: bash
         run: zig build test-core
-
-      - name: Package release asset (Unix)
-        if: steps.ci_pkg.outputs.release_like == 'true' && !startsWith(matrix.os, 'windows')
-        shell: bash
-        run: |
-          PKG_ID="${{ steps.ci_pkg.outputs.package_id }}"
-          STAGING="dist/staging-${{ matrix.asset_id }}"
-          rm -rf "$STAGING"
-
-          if [[ "${{ runner.os }}" == "macOS" ]]; then
-            set -x
-            # GNU timeout is not on macOS runners; perl alarm is available everywhere.
-            run_with_timeout() {
-              local limit="$1"
-              shift
-              perl -e 'alarm shift; exec @ARGV or die "exec failed: $!\n"' "$limit" "$@" \
-                || { echo "Timed out or failed: $*" >&2; exit 1; }
-            }
-            KEYCHAIN="$RUNNER_TEMP/build.keychain"
-            security create-keychain -p "" "$KEYCHAIN"
-            security set-keychain-settings -lut 3600 "$KEYCHAIN"
-            security unlock-keychain -p "" "$KEYCHAIN"
-            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-            export CODESIGN_KEYCHAIN="$KEYCHAIN"
-            run_with_timeout 300 ./scripts/bundle-sdl.sh zig-out/bin/speedsx "$STAGING"
-            if [[ ! -f "$STAGING/libSDL3.dylib" && ! -f "$STAGING/libSDL3.0.dylib" ]]; then
-              echo "Missing bundled SDL3 dylib (required for Homebrew sdl2-compat)" >&2
-              exit 1
-            fi
-            run_with_timeout 30 "$STAGING/speedsx" --version
-            mkdir -p dist
-            run_with_timeout 120 tar -czf "dist/speedsx-${PKG_ID}-${{ matrix.asset_id }}.tar.gz" -C "$STAGING" .
-          else
-            ./scripts/bundle-sdl.sh zig-out/bin/speedsx "$STAGING"
-            mkdir -p dist
-            tar -czf "dist/speedsx-${PKG_ID}-${{ matrix.asset_id }}.tar.gz" -C "$STAGING" .
-          fi
-
-      - name: Package release asset (Windows)
-        if: steps.ci_pkg.outputs.release_like == 'true' && startsWith(matrix.os, 'windows')
-        shell: pwsh
-        run: |
-          $pkgId = "${{ steps.ci_pkg.outputs.package_id }}"
-          New-Item -ItemType Directory -Force -Path staging | Out-Null
-          Copy-Item zig-out/bin/speedsx.exe staging/
-          Copy-Item "$env:MSYS2_ROOT\mingw64\bin\SDL2.dll" staging/
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path staging/* -DestinationPath "dist/speedsx-${pkgId}-${{ matrix.asset_id }}.zip" -Force
-
-      - name: Upload release artifact
-        if: steps.ci_pkg.outputs.release_like == 'true'
-        uses: actions/upload-artifact@v6
-        with:
-          name: ${{ steps.ci_pkg.outputs.artifact_kind }}-${{ matrix.asset_id }}
-          path: dist/speedsx-*
-
-  release:
-    name: Create GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
-    permissions:
-      contents: write
-    steps:
-      - name: Download release artifacts
-        uses: actions/download-artifact@v6
-        with:
-          path: artifacts
-          pattern: release-*
-          merge-multiple: true
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/*

@@ -27,7 +27,7 @@ SpeedSX provides a graphical interface for editing Roland SPD-SX configurations 
 GitHub Releases ship self-contained archives for each platform. Extract the archive and run the executable from that folder:
 
 - **Linux** — `speedsx` with SDL2 in `lib/` (no system SDL install required).
-- **macOS** — `speedsx` with SDL2 in `lib/` and SDL3 dylibs beside the binary (Homebrew sdl2-compat needs both; no system install required).
+- **macOS** — `speedsx` with SDL2 in `lib/` (release builds use classic SDL2; no system install required).
 - **Windows** — `speedsx.exe` and `SDL2.dll` in the same folder.
 
 ```bash
@@ -37,7 +37,7 @@ GitHub Releases ship self-contained archives for each platform. Extract the arch
 
 ## Building from source
 
-End-user [release archives](#download-release-binaries) bundle SDL2 (and on macOS, SDL3 for sdl2-compat). A **developer build** links against SDL2 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo).
+End-user [release archives](#download-release-binaries) bundle SDL2 for portability. A **developer build** links against SDL2 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo). See [PACKAGING.md](PACKAGING.md) for how maintainers build releases (Nix + `zig build distcheck`).
 
 ### 1. Install Zig
 
@@ -174,14 +174,14 @@ SDL2 Zig bindings live under [`src/bindings/`](src/bindings/). To regenerate fro
 
 ## Releasing
 
-Pushing a version tag triggers a GitHub Actions workflow that builds optimized, stripped binaries for Linux (x86_64 and ARM64), macOS (Intel and Apple Silicon), and Windows, bundles SDL2 where needed, and publishes a GitHub Release.
+Pushing a **semver** tag (`vX.Y.Z`) runs [`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml): per-platform `zig build distcheck`, then a GitHub Release with `SHA256SUMS`. Details in [PACKAGING.md](PACKAGING.md).
 
 ```bash
-git tag v0.2.5
-git push origin v0.2.5
+git tag v0.2.6
+git push origin v0.2.6
 ```
 
-Use tags matching `v*`. You can also run the workflow manually via **Actions → Zig CI → Run workflow**.
+Dry-run a version without publishing: **Actions → Release Tag → Run workflow** (manual dispatch does not upload a release).
 
 Add release notes on GitHub after the release is created (the workflow uploads binaries only).
 

@@ -1,4 +1,5 @@
 const std = @import("std");
+const SpeedsxDist = @import("src/build/SpeedsxDist.zig");
 
 fn mingwLibDirFromPkgConfig(b: *std.Build) ?[]const u8 {
     const pc_env = b.graph.environ_map.get("PKG_CONFIG_PATH") orelse return null;
@@ -68,6 +69,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const strip = b.option(bool, "strip", "Strip debug symbols from the executable") orelse false;
+    const release_version = b.option([]const u8, "version", "Semver for release archive names (e.g. 0.2.6)") orelse "dev";
 
     const sdl_pkg_config: std.Build.Module.LinkSystemLibraryOptions = .{
         .use_pkg_config = switch (target.result.os.tag) {
@@ -129,4 +131,25 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run core unit tests (alias for test-core)");
     test_step.dependOn(&run_core_tests.step);
+
+    const exe_installed_path: []const u8 = if (target.result.os.tag == .windows)
+        "zig-out/bin/speedsx.exe"
+    else
+        "zig-out/bin/speedsx";
+
+    const dist = try SpeedsxDist.init(b, .{
+        .version = release_version,
+        .target = target.result,
+        .exe_installed_path = exe_installed_path,
+    }, b.getInstallStep());
+
+    const release_step = b.step("release", "Build portable release archive under zig-out/dist");
+    release_step.dependOn(dist.install_step);
+
+    const dist_step = b.step("dist", "Alias for release (portable archive)");
+    dist_step.dependOn(dist.install_step);
+
+    const distcheck_step = b.step("distcheck", "Build release archive and smoke-test extracted bundle");
+    distcheck_step.dependOn(dist.check_step);
+    distcheck_step.dependOn(dist.install_step);
 }
