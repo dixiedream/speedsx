@@ -1,24 +1,33 @@
 #!/usr/bin/env bash
-# Regenerate src/bindings/sdl2.zig from SDL2 headers (requires translate_c in build.zig.zon temporarily
-# or a local translate-c install). After regeneration, copy c_builtins.zig and helpers.zig from the
-# translate_c 2.0.0 package lib/ if those files changed.
+# Regenerate src/bindings/sdl3.zig from SDL3 headers via zig translate-c.
+# Requires SDL3 dev headers (pkg-config sdl3) and Zig 0.17.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-cache_sdl="$(find .zig-cache/o -name sdl2.zig -newer src/sdl2.h 2>/dev/null | head -1)"
-if [[ -z "$cache_sdl" ]]; then
-  echo "Running zig build to generate bindings..."
-  zig build
-  cache_sdl="$(find .zig-cache/o -name sdl2.zig 2>/dev/null | head -1)"
-fi
-
-if [[ -z "$cache_sdl" || ! -f "$cache_sdl" ]]; then
-  echo "Could not find generated sdl2.zig under .zig-cache/o" >&2
+if ! pkg-config --exists sdl3 2>/dev/null; then
+  echo "regenerate-sdl-bindings.sh: install SDL3 dev package (e.g. libsdl3-dev / sdl3)" >&2
   exit 1
 fi
 
+target="${ZIG_TARGET:-$(uname -m)-linux-gnu}"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  arch="$(uname -m)"
+  if [[ "$arch" == "arm64" ]]; then
+    target="aarch64-macos"
+  else
+    target="x86_64-macos"
+  fi
+fi
+
 mkdir -p src/bindings
-cp "$cache_sdl" src/bindings/sdl2.zig
-echo "Updated src/bindings/sdl2.zig from $cache_sdl"
+zig translate-c -I/usr/include -target "$target" src/sdl3.h > src/bindings/sdl3.zig
+
+# Match vendored module imports (not std.zig.c_translation.*).
+sed -i \
+  -e 's|@import("std").zig.c_translation.builtins|@import("c_builtins")|' \
+  -e 's|@import("std").zig.c_translation.helpers|@import("helpers")|' \
+  src/bindings/sdl3.zig
+
+echo "Updated src/bindings/sdl3.zig (target $target)"

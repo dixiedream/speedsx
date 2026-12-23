@@ -5,39 +5,16 @@ fn mingwLibDirFromPkgConfig(b: *std.Build) ?[]const u8 {
     return std.fs.path.dirname(pc_env);
 }
 
-/// MSYS2 MinGW: link SDL2.dll (import lib), not static libSDL2.a; SDL2main is static-only.
-fn linkSdl2Windows(b: *std.Build, mod: *std.Build.Module) void {
+fn linkSdl3Windows(b: *std.Build, mod: *std.Build.Module) void {
     const no_pkg_config: std.Build.Module.LinkSystemLibraryOptions = .{ .use_pkg_config = .no };
     if (mingwLibDirFromPkgConfig(b)) |lib_dir| {
         mod.addLibraryPath(.{ .cwd_relative = lib_dir });
     }
     mod.linkSystemLibrary("mingw32", no_pkg_config);
-    mod.linkSystemLibrary("SDL2main", .{
-        .use_pkg_config = .no,
-        .preferred_link_mode = .static,
-    });
-    mod.linkSystemLibrary("SDL2.dll", .{
+    mod.linkSystemLibrary("SDL3.dll", .{
         .use_pkg_config = .no,
         .preferred_link_mode = .dynamic,
     });
-}
-
-fn linkSdl2MacOS(mod: *std.Build.Module) void {
-    const frameworks = [_][]const u8{
-        "CoreMedia",
-        "CoreVideo",
-        "Cocoa",
-        "IOKit",
-        "ForceFeedback",
-        "Carbon",
-        "GameController",
-        "CoreHaptics",
-        "Metal",
-        "QuartzCore",
-    };
-    for (frameworks) |name| {
-        mod.linkFramework(name, .{});
-    }
 }
 
 fn sdlBindingsModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
@@ -52,7 +29,7 @@ fn sdlBindingsModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: 
         .optimize = optimize,
     });
     const c_mod = b.createModule(.{
-        .root_source_file = b.path("src/bindings/sdl2.zig"),
+        .root_source_file = b.path("src/bindings/sdl3.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -87,14 +64,11 @@ pub fn build(b: *std.Build) void {
         },
     });
     if (target.result.os.tag == .windows) {
-        linkSdl2Windows(b, root_module);
+        linkSdl3Windows(b, root_module);
     } else {
-        root_module.linkSystemLibrary("SDL2", sdl_pkg_config);
+        root_module.linkSystemLibrary("SDL3", sdl_pkg_config);
     }
     root_module.link_libc = true;
-    if (target.result.os.tag == .macos) {
-        linkSdl2MacOS(root_module);
-    }
 
     const exe = b.addExecutable(.{
         .name = "speedsx",
