@@ -2,10 +2,13 @@
     .name = .speedsx,
     .version = "0.2.5",
     .fingerprint = 0x3f657c2eebd271d,
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{},
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "flake.nix",
+        "nix",
         "src",
         "scripts",
     },

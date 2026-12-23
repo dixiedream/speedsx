@@ -37,7 +37,7 @@ GitHub Releases ship self-contained archives for each platform. Extract the arch
 
 ## Building from source
 
-End-user [release archives](#download-release-binaries) bundle SDL3. A **developer build** links against SDL3 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo).
+End-user [release archives](#download-release-binaries) bundle SDL3. A **developer build** links against SDL3 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo). See [PACKAGING.md](PACKAGING.md) for how maintainers build releases (Nix + `zig build distcheck`).
 
 ### 1. Install Zig
 
@@ -174,14 +174,14 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-Pushing a version tag triggers a GitHub Actions workflow that builds optimized, stripped binaries for Linux (x86_64 and ARM64), macOS (Intel and Apple Silicon), and Windows, bundles SDL3 where needed, and publishes a GitHub Release.
+Pushing a **semver** tag (`vX.Y.Z`) runs [`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml): per-platform `zig build distcheck`, then a GitHub Release with `SHA256SUMS`. Details in [PACKAGING.md](PACKAGING.md).
 
 ```bash
-git tag v0.2.5
-git push origin v0.2.5
+git tag v0.2.6
+git push origin v0.2.6
 ```
 
-Use tags matching `v*`. You can also run the workflow manually via **Actions → Zig CI → Run workflow**.
+Dry-run a version without publishing: **Actions → Release Tag → Run workflow** (manual dispatch does not upload a release).
 
 Add release notes on GitHub after the release is created (the workflow uploads binaries only).
 
