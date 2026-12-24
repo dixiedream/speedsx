@@ -363,7 +363,7 @@ pub fn drawSampleBrowser(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i
             r.drawTextSmall(file_name[0..display_len], list_x + 18, fitem_y + 4, Colors.text);
 
             if (item_hovered and ui.isClicked(list_x + 2, fitem_y, list_w - 12, item_h)) {
-                const shift = (ui.input.key_mod & @as(u16, @intCast(c.KMOD_SHIFT))) != 0;
+                const shift = (ui.input.key_mod & @as(u16, @intCast(c.SDL_KMOD_SHIFT))) != 0;
                 if (shift and sb.file_count > 0) {
                     const low = @min(sb.shift_anchor, i);
                     const high = @max(sb.shift_anchor, i);
