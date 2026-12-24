@@ -1,0 +1,171 @@
+name: Release Tag
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (format vX.Y.Z)"
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.extract_version.outputs.version }}
+    steps:
+      - name: Validate version input
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          if [[ ! "${{ github.event.inputs.version }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must be vX.Y.Z" >&2
+            exit 1
+          fi
+
+      - name: Extract version
+        id: extract_version
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION#v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Release (${{ matrix.asset_id }})
+    needs: setup
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            asset_id: linux-x86_64
+            use_nix: true
+          - os: ubuntu-24.04-arm
+            asset_id: linux-aarch64
+            use_nix: true
+          - os: macos-15-intel
+            asset_id: macos-x86_64
+            use_nix: true
+          - os: macos-latest
+            asset_id: macos-aarch64
+            use_nix: true
+          - os: windows-latest
+            asset_id: windows-x86_64
+            use_nix: false
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Nix
+        if: matrix.use_nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Install SDL2 (Windows / MSYS2)
+        if: "!matrix.use_nix"
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-pkg-config
+
+      - name: Configure MSYS2 environment
+        if: "!matrix.use_nix"
+        shell: bash
+        run: |
+          MSYS2="${{ steps.msys2.outputs.msys2-location }}"
+          echo "MSYS2_ROOT=$MSYS2" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=${MSYS2//\\//}/mingw64/lib/pkgconfig" >> "$GITHUB_ENV"
+          drive="${MSYS2:0:1}"
+          rest="${MSYS2:2}"
+          rest="${rest//\\//}"
+          echo "/${drive,,}${rest}/mingw64/bin" >> "$GITHUB_PATH"
+          echo "/${drive,,}${rest}/usr/bin" >> "$GITHUB_PATH"
+
+      - name: Install Zig (Windows)
+        if: "!matrix.use_nix"
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+
+      - name: Build and validate release (Nix)
+        if: matrix.use_nix
+        shell: bash
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -rf .zig-cache zig-out
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            KEYCHAIN="$RUNNER_TEMP/build.keychain"
+            security create-keychain -p "" "$KEYCHAIN"
+            security set-keychain-settings -lut 3600 "$KEYCHAIN"
+            security unlock-keychain -p "" "$KEYCHAIN"
+            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+            export CODESIGN_KEYCHAIN="$KEYCHAIN"
+          fi
+          nix develop -c zig build test-core
+          nix develop -c zig build distcheck \
+            -Doptimize=ReleaseFast \
+            -Dstrip=true \
+            -Dversion="$VERSION"
+
+      - name: Build and validate release (Windows)
+        if: "!matrix.use_nix"
+        shell: bash
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -rf .zig-cache zig-out
+          zig build test-core -Dtarget=x86_64-windows-gnu
+          zig build distcheck \
+            -Doptimize=ReleaseFast \
+            -Dstrip=true \
+            -Dversion="$VERSION" \
+            -Dtarget=x86_64-windows-gnu
+
+      - name: Upload release archive
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ matrix.asset_id }}
+          path: zig-out/dist/speedsx-*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [setup, build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: artifacts
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Create SHA256SUMS
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum speedsx-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
