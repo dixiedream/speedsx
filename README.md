@@ -26,9 +26,9 @@ SpeedSX provides a graphical interface for editing Roland SPD-SX configurations 
 
 GitHub Releases ship self-contained archives for each platform. Extract the archive and run the executable from that folder:
 
-- **Linux** — `speedsx` with SDL2 in `lib/` (no system SDL install required).
-- **macOS** — `speedsx` with SDL2 in `lib/` and SDL3 dylibs beside the binary (Homebrew sdl2-compat needs both; no system install required).
-- **Windows** — `speedsx.exe` and `SDL2.dll` in the same folder.
+- **Linux** — `speedsx` with SDL3 in `lib/` (no system SDL install required).
+- **macOS** — `speedsx` with SDL3 in `lib/` (no system install required).
+- **Windows** — `speedsx.exe` and `SDL3.dll` in the same folder.
 
 ```bash
 ./speedsx --help
@@ -37,7 +37,7 @@ GitHub Releases ship self-contained archives for each platform. Extract the arch
 
 ## Building from source
 
-End-user [release archives](#download-release-binaries) bundle SDL2 (and on macOS, SDL3 for sdl2-compat). A **developer build** links against SDL2 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo).
+End-user [release archives](#download-release-binaries) bundle SDL3. A **developer build** links against SDL3 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo).
 
 ### 1. Install Zig
 
@@ -53,33 +53,33 @@ Install via your package manager only if it ships 0.17.0; otherwise use the offi
 
 | Platform | Packages / tools |
 |----------|------------------|
-| **Linux** | SDL2 dev headers, **pkg-config** (required — the build uses pkg-config to find SDL2) |
-| **macOS** | SDL2 via Homebrew; Xcode **Command Line Tools** for the linker |
-| **Windows** | [MSYS2](https://www.msys2.org/) MinGW64: `SDL2`, `pkg-config` |
+| **Linux** | SDL3 dev headers, **pkg-config** (required — the build uses pkg-config to find SDL3) |
+| **macOS** | SDL3 via Homebrew; Xcode **Command Line Tools** for the linker |
+| **Windows** | [MSYS2](https://www.msys2.org/) MinGW64: `SDL3`, `pkg-config` |
 
 **Arch Linux:**
 ```bash
-sudo pacman -S sdl2 pkgconf zig
+sudo pacman -S sdl3 pkgconf zig
 ```
 
 **Ubuntu/Debian:**
 ```bash
-sudo apt install libsdl2-dev pkg-config
+sudo apt install libsdl3-dev pkg-config
 # install Zig 0.17.0 separately if apt is too old
 ```
 
 **macOS:**
 ```bash
 xcode-select --install   # if CLT not installed
-brew install sdl2
+brew install sdl3
 ```
 
 **Windows (MSYS2):** open **MSYS2 MinGW 64-bit** and run:
 ```bash
-pacman -S mingw-w64-x86_64-SDL2 mingw-w64-x86_64-pkg-config
+pacman -S mingw-w64-x86_64-SDL3 mingw-w64-x86_64-pkg-config
 ```
 
-Before `zig build` in **Git Bash**, **MSYS2**, or CI-like shells, put MinGW on `PATH` and point pkg-config at SDL2:
+Before `zig build` in **Git Bash**, **MSYS2**, or CI-like shells, put MinGW on `PATH` and point pkg-config at SDL3:
 
 ```bash
 export PATH="/c/tools/msys64/mingw64/bin:/c/tools/msys64/usr/bin:$PATH"
@@ -92,10 +92,10 @@ Adjust paths if MSYS2 is not installed under `C:\tools\msys64`.
 
 ```bash
 zig version
-pkg-config --modversion sdl2    # Linux/macOS/MSYS2 — should print an SDL2 version
+pkg-config --modversion sdl3    # Linux/macOS/MSYS2 — should print an SDL3 version
 ```
 
-If `pkg-config` cannot find SDL2, fix SDL2 dev packages or `PKG_CONFIG_PATH` before building.
+If `pkg-config` cannot find SDL3, fix SDL3 dev packages or `PKG_CONFIG_PATH` before building.
 
 ### 4. Clone, build, run
 
@@ -133,12 +133,12 @@ zig build run
 Cross-compiling (example):
 
 ```bash
-zig build -Dtarget=x86_64-windows-gnu    # from Linux, with matching Windows SDL2/pkg-config setup
+zig build -Dtarget=x86_64-windows-gnu    # from Linux, with matching Windows SDL3/pkg-config setup
 ```
 
 ### SDL bindings (maintainers)
 
-SDL2 Zig bindings live under [`src/bindings/`](src/bindings/). To regenerate from [`src/sdl2.h`](src/sdl2.h) after SDL or toolchain header changes, see [`scripts/regenerate-sdl-bindings.sh`](scripts/regenerate-sdl-bindings.sh) and commit the updated files.
+SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). To regenerate from [`src/sdl3.h`](src/sdl3.h) after SDL or toolchain header changes, run [`scripts/regenerate-sdl-bindings.sh`](scripts/regenerate-sdl-bindings.sh) and commit the updated file.
 
 ## Usage
 
@@ -174,7 +174,7 @@ SDL2 Zig bindings live under [`src/bindings/`](src/bindings/). To regenerate fro
 
 ## Releasing
 
-Pushing a version tag triggers a GitHub Actions workflow that builds optimized, stripped binaries for Linux (x86_64 and ARM64), macOS (Intel and Apple Silicon), and Windows, bundles SDL2 where needed, and publishes a GitHub Release.
+Pushing a version tag triggers a GitHub Actions workflow that builds optimized, stripped binaries for Linux (x86_64 and ARM64), macOS (Intel and Apple Silicon), and Windows, bundles SDL3 where needed, and publishes a GitHub Release.
 
 ```bash
 git tag v0.2.5
@@ -197,4 +197,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 - Roland Corporation for the SPD-SX
 - The Zig programming language team
-- SDL2 developers
+- SDL developers

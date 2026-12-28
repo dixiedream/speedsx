@@ -46,7 +46,7 @@ jobs:
             asset_id: macos-aarch64
             cross_target: false
 
-          # Windows x86_64 (MinGW; explicit target matches MSYS2 SDL2)
+          # Windows x86_64 (MinGW; explicit target matches MSYS2 SDL3)
           - os: windows-latest
             arch: x86_64
             zig_target: x86_64-windows-gnu
@@ -82,11 +82,11 @@ jobs:
           key: zig-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/*.zig', 'src/bindings/**') }}
           restore-keys: zig-${{ runner.os }}-${{ matrix.arch }}-
 
-      - name: Install SDL2 (Linux)
+      - name: Install SDL3 (Linux)
         if: startsWith(matrix.os, 'ubuntu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libsdl2-dev patchelf
+          sudo apt-get install -y pkg-config libsdl3-dev patchelf
 
       - name: Cache Homebrew (macOS Apple Silicon)
         if: matrix.os == 'macos-latest'
@@ -107,11 +107,11 @@ jobs:
             /usr/local/Cellar
           key: brew-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/build.zig') }}
 
-      - name: Install SDL2 (macOS)
+      - name: Install SDL3 (macOS)
         if: startsWith(matrix.os, 'macos')
-        run: brew install sdl2
+        run: brew install sdl3
 
-      - name: Install SDL2 (Windows)
+      - name: Install SDL3 (Windows)
         if: startsWith(matrix.os, 'windows')
         id: msys2
         uses: msys2/setup-msys2@v2
@@ -119,7 +119,7 @@ jobs:
           msystem: MINGW64
           update: true
           install: >-
-            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-SDL3
             mingw-w64-x86_64-pkg-config
 
       - name: Configure MSYS2 environment
@@ -191,8 +191,8 @@ jobs:
             security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
             export CODESIGN_KEYCHAIN="$KEYCHAIN"
             run_with_timeout 300 ./scripts/bundle-sdl.sh zig-out/bin/speedsx "$STAGING"
-            if [[ ! -f "$STAGING/libSDL3.dylib" && ! -f "$STAGING/libSDL3.0.dylib" ]]; then
-              echo "Missing bundled SDL3 dylib (required for Homebrew sdl2-compat)" >&2
+            if [[ ! -f "$STAGING/lib/libSDL3.dylib" && ! -f "$STAGING/lib/libSDL3.0.dylib" ]]; then
+              echo "Missing bundled SDL3 dylib in lib/" >&2
               exit 1
             fi
             run_with_timeout 30 "$STAGING/speedsx" --version
@@ -211,7 +211,7 @@ jobs:
           $pkgId = "${{ steps.ci_pkg.outputs.package_id }}"
           New-Item -ItemType Directory -Force -Path staging | Out-Null
           Copy-Item zig-out/bin/speedsx.exe staging/
-          Copy-Item "$env:MSYS2_ROOT\mingw64\bin\SDL2.dll" staging/
+          Copy-Item "$env:MSYS2_ROOT\mingw64\bin\SDL3.dll" staging/
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path staging/* -DestinationPath "dist/speedsx-${pkgId}-${{ matrix.asset_id }}.zip" -Force
 

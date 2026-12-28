@@ -18,6 +18,7 @@ const TARGET_FPS: u64 = 60;
 const TARGET_FRAME_MS: u64 = 1000 / TARGET_FPS;
 
 const App = struct {
+    window: *c.SDL_Window,
     project: models.Project,
     editor_ui: ui.EditorUI,
     midi_config: models.MidiConfig,
@@ -31,26 +32,33 @@ const App = struct {
     current_sample: audio.AudioSample,
     import_batch_success_msg: [128]u8 = @splat(0),
     import_batch_success_msg_len: usize = 0,
+    sdl_text_input_active: bool = false,
 
-    pub fn init(sdl_renderer: *c.SDL_Renderer, allocator: std.mem.Allocator, io: std.Io) App {
+    pub fn init(window: *c.SDL_Window, sdl_renderer: *c.SDL_Renderer, allocator: std.mem.Allocator, io: std.Io) App {
         return App{
+            .window = window,
             .project = models.Project.init(),
             .editor_ui = ui.EditorUI.init(),
             .midi_config = models.MidiConfig{},
             .config = Config{},
             .renderer = ui.Renderer.init(sdl_renderer),
             .running = true,
-            .last_time = @intCast(c.SDL_GetTicks64()),
+            .last_time = c.SDL_GetTicks(),
             .allocator = allocator,
             .io = io,
             .audio_player = audio.AudioPlayer.init(allocator),
             .current_sample = audio.AudioSample{},
             .import_batch_success_msg = @splat(0),
             .import_batch_success_msg_len = 0,
+            .sdl_text_input_active = false,
         };
     }
 
     pub fn deinit(self: *App) void {
+        if (self.sdl_text_input_active) {
+            _ = c.SDL_StopTextInput(self.window);
+            self.sdl_text_input_active = false;
+        }
         self.audio_player.deinit();
         self.current_sample.deinit();
         self.renderer.deinit();
@@ -69,7 +77,7 @@ fn printHelp() void {
         \\  -h, --help       Show this help and exit
         \\  -V, --version    Show version and exit
         \\
-        \\Release archives include SDL2 libraries; run ./speedsx from the extracted folder.
+        \\Release archives include SDL3 libraries; run ./speedsx from the extracted folder.
         \\
     , .{version});
 }
@@ -94,8 +102,8 @@ pub fn main(init: std.process.Init) !void {
         return error.InvalidArgument;
     }
 
-    // Initialize SDL2 with video, events, and audio
-    if (c.SDL_Init(c.SDL_INIT_VIDEO | c.SDL_INIT_EVENTS | c.SDL_INIT_AUDIO) != 0) {
+    // Initialize SDL3 with video, events, and audio
+    if (!c.SDL_Init(c.SDL_INIT_VIDEO | c.SDL_INIT_EVENTS | c.SDL_INIT_AUDIO)) {
         std.debug.print("SDL_Init failed: {s}\n", .{c.SDL_GetError()});
         return error.SDLInitFailed;
     }
@@ -103,37 +111,28 @@ pub fn main(init: std.process.Init) !void {
 
     const config = Config{};
 
-    // Create window
     const window = c.SDL_CreateWindow(
         config.title,
-        c.SDL_WINDOWPOS_CENTERED,
-        c.SDL_WINDOWPOS_CENTERED,
         config.window_width,
         config.window_height,
-        c.SDL_WINDOW_SHOWN | c.SDL_WINDOW_RESIZABLE,
+        c.SDL_WINDOW_RESIZABLE,
     ) orelse {
         std.debug.print("SDL_CreateWindow failed: {s}\n", .{c.SDL_GetError()});
         return error.WindowCreationFailed;
     };
     defer c.SDL_DestroyWindow(window);
+    _ = c.SDL_SetWindowPosition(window, c.SDL_WINDOWPOS_CENTERED, c.SDL_WINDOWPOS_CENTERED);
 
-    // Create renderer
-    const sdl_renderer = c.SDL_CreateRenderer(
-        window,
-        -1,
-        c.SDL_RENDERER_ACCELERATED | c.SDL_RENDERER_PRESENTVSYNC,
-    ) orelse {
+    const sdl_renderer = c.SDL_CreateRenderer(window, null) orelse {
         std.debug.print("SDL_CreateRenderer failed: {s}\n", .{c.SDL_GetError()});
         return error.RendererCreationFailed;
     };
     defer c.SDL_DestroyRenderer(sdl_renderer);
 
-    _ = c.SDL_RenderSetVSync(sdl_renderer, 1);
-
-    // Enable alpha blending
+    _ = c.SDL_SetRenderVSync(sdl_renderer, 1);
     _ = c.SDL_SetRenderDrawBlendMode(sdl_renderer, c.SDL_BLENDMODE_BLEND);
 
-    var app = App.init(sdl_renderer, allocator, io);
+    var app = App.init(window, sdl_renderer, allocator, io);
     defer app.deinit();
 
     // Load last used path from config, or use default
@@ -148,7 +147,7 @@ pub fn main(init: std.process.Init) !void {
     // Main loop
     var event: c.SDL_Event = undefined;
     while (app.running) {
-        const frame_start: u64 = @intCast(c.SDL_GetTicks64());
+        const frame_start: u64 = c.SDL_GetTicks();
         const delta: f32 = @as(f32, @floatFromInt(frame_start - app.last_time)) / 1000.0;
         app.last_time = frame_start;
 
@@ -159,72 +158,61 @@ pub fn main(init: std.process.Init) !void {
         app.editor_ui.beginFrame();
 
         // Handle events
-        while (c.SDL_PollEvent(&event) != 0) {
+        while (c.SDL_PollEvent(&event)) {
             switch (event.type) {
-                c.SDL_QUIT => {
+                c.SDL_EVENT_QUIT => {
                     app.running = false;
                 },
-                c.SDL_MOUSEMOTION => {
-                    app.editor_ui.input.mouse_x = event.motion.x;
-                    app.editor_ui.input.mouse_y = event.motion.y;
+                c.SDL_EVENT_MOUSE_MOTION => {
+                    app.editor_ui.input.mouse_x = @intFromFloat(event.motion.x);
+                    app.editor_ui.input.mouse_y = @intFromFloat(event.motion.y);
                     app.editor_ui.input.key_mod = @intCast(c.SDL_GetModState() & 0xFFFF);
-                    // Update drag state
                     app.editor_ui.updateDrag();
                 },
-                c.SDL_MOUSEBUTTONDOWN => {
-                    if (event.button.button == c.SDL_BUTTON_LEFT) {
+                c.SDL_EVENT_MOUSE_BUTTON_DOWN => {
+                    if (event.button.button == c.SDL_BUTTON_LEFT and event.button.down) {
                         app.editor_ui.input.mouse_down = true;
                         app.editor_ui.input.mouse_clicked = true;
                         app.editor_ui.input.key_mod = @intCast(c.SDL_GetModState() & 0xFFFF);
 
-                        // Close context menu on left click outside it
-                        if (app.editor_ui.context_menu.open) {
-                            // Menu click handling is done in drawPadContextMenu
-                        }
+                        if (app.editor_ui.context_menu.open) {}
 
-                        // If clicking outside a focused text field, apply and unfocus
-                        if (app.editor_ui.isEditingText()) {
-                            // The click will be handled by drawTextInput to either
-                            // focus a new field or we apply current input
-                            // We'll apply on next frame if no field was clicked
-                        }
-                    } else if (event.button.button == c.SDL_BUTTON_RIGHT) {
+                        if (app.editor_ui.isEditingText()) {}
+                    } else if (event.button.button == c.SDL_BUTTON_RIGHT and event.button.down) {
                         app.editor_ui.input.mouse_right_clicked = true;
                     }
                 },
-                c.SDL_MOUSEBUTTONUP => {
+                c.SDL_EVENT_MOUSE_BUTTON_UP => {
                     if (event.button.button == c.SDL_BUTTON_LEFT) {
                         app.editor_ui.input.mouse_down = false;
 
-                        // Handle drop if dragging
                         if (app.editor_ui.isDragging()) {
                             _ = ui.applyDropFromLibrary(&app.editor_ui, app.project.currentKit(), &app.project.sample_library);
                         } else if (app.editor_ui.drag.drag_type != .none) {
-                            // Cancel drag if we never started actually dragging
                             app.editor_ui.cancelDrag();
                         }
                     }
                 },
-                c.SDL_KEYDOWN => {
-                    app.editor_ui.input.key_mod = @intCast(event.key.keysym.mod & 0xFFFF);
-                    handleKeyDown(&app, event.key.keysym);
+                c.SDL_EVENT_KEY_DOWN => {
+                    if (!event.key.down) continue;
+                    app.editor_ui.input.key_mod = @intCast(event.key.mod & 0xFFFF);
+                    handleKeyDown(&app, event.key.key, event.key.mod);
                 },
-                c.SDL_TEXTINPUT => {
-                    handleTextInput(&app, &event.text.text);
+                c.SDL_EVENT_TEXT_INPUT => {
+                    handleTextInput(&app, event.text.text);
                 },
-                c.SDL_MOUSEWHEEL => {
-                    app.editor_ui.handleMouseWheel(event.wheel.y);
+                c.SDL_EVENT_MOUSE_WHEEL => {
+                    app.editor_ui.handleMouseWheel(@intFromFloat(event.wheel.y));
                 },
-                c.SDL_DROPFILE => {
-                    // Handle file drop from host OS
-                    if (event.drop.file) |file_ptr| {
+                c.SDL_EVENT_DROP_FILE => {
+                    if (event.drop.data) |file_ptr| {
                         const file_path = std.mem.span(file_ptr);
                         app.editor_ui.file_drop.recordDrop(
                             file_path,
                             app.editor_ui.input.mouse_x,
                             app.editor_ui.input.mouse_y,
                         );
-                        c.SDL_free(file_ptr);
+                        c.SDL_free(@constCast(file_ptr));
                     }
                 },
                 else => {},
@@ -242,12 +230,15 @@ pub fn main(init: std.process.Init) !void {
         // Get window size
         var width: c_int = 0;
         var height: c_int = 0;
-        c.SDL_GetWindowSize(window, &width, &height);
+        _ = c.SDL_GetWindowSize(window, &width, &height);
 
         // Draw
         draw(&app, width, height);
 
-        const frame_end: u64 = @intCast(c.SDL_GetTicks64());
+        applyTextFieldUnfocusIfNeeded(&app);
+        syncSdlTextInput(&app);
+
+        const frame_end: u64 = c.SDL_GetTicks();
         if (frame_end - frame_start < TARGET_FRAME_MS) {
             const delay_ms: u32 = @intCast(TARGET_FRAME_MS - (frame_end - frame_start));
             c.SDL_Delay(delay_ms);
@@ -491,20 +482,17 @@ fn pasteTextInputFromClipboard(app: *App) void {
     app.editor_ui.pasteTextInput(std.mem.span(cb));
 }
 
-fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
-    const mod = keysym.mod;
-    const ctrl = (mod & c.KMOD_CTRL) != 0;
-    const primary_mod = ctrl or (mod & c.KMOD_GUI) != 0;
+fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
+    const ctrl = (mod & c.SDL_KMOD_CTRL) != 0;
+    const primary_mod = ctrl or (mod & c.SDL_KMOD_GUI) != 0;
 
-    // Handle startup screen keys
     if (app.editor_ui.isInStartup()) {
-        handleStartupKeyDown(app, keysym);
+        handleStartupKeyDown(app, key, mod);
         return;
     }
 
-    // If editing text, handle text input keys first
     if (app.editor_ui.isEditingText()) {
-        switch (keysym.sym) {
+        switch (key) {
             c.SDLK_ESCAPE => {
                 app.editor_ui.cancelTextInput();
             },
@@ -519,19 +507,19 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                     ui.applyTextInputToKit(&app.editor_ui, app.project.currentKit());
                 }
             },
-            c.SDLK_a => {
+            c.SDLK_A => {
                 if (primary_mod) app.editor_ui.selectAllTextInput();
             },
-            c.SDLK_c => {
+            c.SDLK_C => {
                 if (primary_mod) copyTextInputToClipboard(app);
             },
-            c.SDLK_x => {
+            c.SDLK_X => {
                 if (primary_mod) {
                     copyTextInputToClipboard(app);
                     app.editor_ui.cutTextInput();
                 }
             },
-            c.SDLK_v => {
+            c.SDLK_V => {
                 if (primary_mod) pasteTextInputFromClipboard(app);
             },
             c.SDLK_BACKSPACE => {
@@ -541,16 +529,20 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                 app.editor_ui.handleDelete();
             },
             c.SDLK_LEFT => {
-                app.editor_ui.moveCursorLeft();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorLeft(extend);
             },
             c.SDLK_RIGHT => {
-                app.editor_ui.moveCursorRight();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorRight(extend);
             },
             c.SDLK_HOME => {
-                app.editor_ui.moveCursorHome();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorHome(extend);
             },
             c.SDLK_END => {
-                app.editor_ui.moveCursorEnd();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorEnd(extend);
             },
             else => {},
         }
@@ -560,7 +552,7 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
     // Handle sample browser keyboard shortcuts
     if (app.editor_ui.show_sample_browser) {
         const sb = &app.editor_ui.sample_browser;
-        switch (keysym.sym) {
+        switch (key) {
             c.SDLK_ESCAPE => {
                 app.editor_ui.closeSampleBrowser();
                 app.audio_player.stop();
@@ -603,7 +595,7 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
         return;
     }
 
-    switch (keysym.sym) {
+    switch (key) {
         c.SDLK_ESCAPE => {
             if (app.editor_ui.dropdown_popup.open) {
                 app.editor_ui.closeDropdown();
@@ -619,20 +611,20 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                 app.editor_ui.show_kit_chain = false;
             }
         },
-        c.SDLK_s => {
+        c.SDLK_S => {
             if (ctrl) saveProject(app);
         },
-        c.SDLK_o => {
+        c.SDLK_O => {
             if (ctrl) loadProject(app);
         },
-        c.SDLK_c => {
+        c.SDLK_C => {
             if (ctrl) {
                 // Copy selected pad
                 const pad = app.project.currentKit().getPad(app.editor_ui.selected_pad);
                 app.editor_ui.copyPad(pad);
             }
         },
-        c.SDLK_v => {
+        c.SDLK_V => {
             if (ctrl) {
                 // Paste to selected pad
                 const pad = app.project.currentKit().getPad(app.editor_ui.selected_pad);
@@ -640,7 +632,7 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                 app.editor_ui.invalidateSampleUsageCache();
             }
         },
-        c.SDLK_n => {
+        c.SDLK_N => {
             if (ctrl) {
                 _ = app.project.addKit();
                 app.project.selectKit(app.project.kit_count - 1);
@@ -648,7 +640,7 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
         },
         c.SDLK_TAB => {
             // Cycle through all 15 pads (9 main + 4 triggers + 2 footswitches)
-            if ((mod & c.KMOD_SHIFT) != 0) {
+            if ((mod & c.SDL_KMOD_SHIFT) != 0) {
                 if (app.editor_ui.selected_pad == 0) {
                     app.editor_ui.selected_pad = models.Kit.NUM_PADS - 1;
                 } else {
@@ -700,24 +692,46 @@ fn handleKeyDown(app: *App, keysym: c.SDL_Keysym) void {
 
 fn handleTextInput(app: *App, text: [*c]const u8) void {
     if (!app.editor_ui.isEditingText()) return;
+    if (text == null) return;
 
-    // Process each character in the text input
-    var i: usize = 0;
-    while (text[i] != 0) : (i += 1) {
-        const char = text[i];
-        if (char >= 32 and char < 127) {
-            app.editor_ui.handleCharInput(char);
+    var iter = std.unicode.Utf8Iterator{ .bytes = std.mem.span(text), .i = 0 };
+    while (iter.nextCodepoint()) |cp| {
+        if (cp >= 32 and cp < 127) {
+            app.editor_ui.handleCharInput(@intCast(cp));
         }
     }
 }
 
-fn handleStartupKeyDown(app: *App, keysym: c.SDL_Keysym) void {
-    const mod = keysym.mod;
-    const primary_mod = (mod & c.KMOD_CTRL) != 0 or (mod & c.KMOD_GUI) != 0;
+fn syncSdlTextInput(app: *App) void {
+    const editing = app.editor_ui.isEditingText();
+    if (editing and !app.sdl_text_input_active) {
+        _ = c.SDL_StartTextInput(app.window);
+        app.sdl_text_input_active = true;
+    } else if (!editing and app.sdl_text_input_active) {
+        _ = c.SDL_StopTextInput(app.window);
+        app.sdl_text_input_active = false;
+    }
+}
 
-    // Handle text input for the path field
+fn applyTextFieldUnfocusIfNeeded(app: *App) void {
+    if (!app.editor_ui.shouldUnfocusTextField()) return;
+
+    if (app.editor_ui.isInStartup()) {
+        ui.applyStartupPathInput(&app.editor_ui);
+    } else if (app.editor_ui.text_input.focused_field == .sample_browser_path) {
+        ui.applySampleBrowserPathInput(&app.editor_ui);
+    } else if (app.editor_ui.text_input.focused_field == .kit_chain_name) {
+        ui.applyKitChainNameInput(&app.editor_ui, &app.project);
+    } else {
+        ui.applyTextInputToKit(&app.editor_ui, app.project.currentKit());
+    }
+}
+
+fn handleStartupKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
+    const primary_mod = (mod & c.SDL_KMOD_CTRL) != 0 or (mod & c.SDL_KMOD_GUI) != 0;
+
     if (app.editor_ui.isEditingText()) {
-        switch (keysym.sym) {
+        switch (key) {
             c.SDLK_ESCAPE => {
                 app.editor_ui.cancelTextInput();
             },
@@ -726,19 +740,19 @@ fn handleStartupKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                 ui.applyStartupPathInput(&app.editor_ui);
                 tryOpenProject(app);
             },
-            c.SDLK_a => {
+            c.SDLK_A => {
                 if (primary_mod) app.editor_ui.selectAllTextInput();
             },
-            c.SDLK_c => {
+            c.SDLK_C => {
                 if (primary_mod) copyTextInputToClipboard(app);
             },
-            c.SDLK_x => {
+            c.SDLK_X => {
                 if (primary_mod) {
                     copyTextInputToClipboard(app);
                     app.editor_ui.cutTextInput();
                 }
             },
-            c.SDLK_v => {
+            c.SDLK_V => {
                 if (primary_mod) pasteTextInputFromClipboard(app);
             },
             c.SDLK_BACKSPACE => {
@@ -748,16 +762,20 @@ fn handleStartupKeyDown(app: *App, keysym: c.SDL_Keysym) void {
                 app.editor_ui.handleDelete();
             },
             c.SDLK_LEFT => {
-                app.editor_ui.moveCursorLeft();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorLeft(extend);
             },
             c.SDLK_RIGHT => {
-                app.editor_ui.moveCursorRight();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorRight(extend);
             },
             c.SDLK_HOME => {
-                app.editor_ui.moveCursorHome();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorHome(extend);
             },
             c.SDLK_END => {
-                app.editor_ui.moveCursorEnd();
+                const extend = (mod & c.SDL_KMOD_SHIFT) != 0;
+                app.editor_ui.moveCursorEnd(extend);
             },
             else => {},
         }
@@ -765,7 +783,7 @@ fn handleStartupKeyDown(app: *App, keysym: c.SDL_Keysym) void {
     }
 
     // Global startup screen keys
-    switch (keysym.sym) {
+    switch (key) {
         c.SDLK_RETURN, c.SDLK_KP_ENTER => {
             tryOpenProject(app);
         },
@@ -1087,19 +1105,6 @@ fn update(app: *App, delta: f32) void {
     if (app.import_batch_success_msg_len > 0) {
         app.editor_ui.showSuccess(app.import_batch_success_msg[0..app.import_batch_success_msg_len]);
         app.import_batch_success_msg_len = 0;
-    }
-
-    // Check if we should unfocus text field (clicked outside)
-    if (app.editor_ui.shouldUnfocusTextField()) {
-        if (app.editor_ui.isInStartup()) {
-            ui.applyStartupPathInput(&app.editor_ui);
-        } else if (app.editor_ui.text_input.focused_field == .sample_browser_path) {
-            ui.applySampleBrowserPathInput(&app.editor_ui);
-        } else if (app.editor_ui.text_input.focused_field == .kit_chain_name) {
-            ui.applyKitChainNameInput(&app.editor_ui, &app.project);
-        } else {
-            ui.applyTextInputToKit(&app.editor_ui, app.project.currentKit());
-        }
     }
 }
 

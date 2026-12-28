@@ -1,4 +1,4 @@
-/// SDL2 Renderer wrapper with bitmap font support
+/// SDL3 renderer wrapper with bitmap font support
 const std = @import("std");
 const sdl = @import("../sdl.zig");
 const c = sdl.c;
@@ -6,7 +6,7 @@ const font = @import("../font.zig");
 const types = @import("types.zig");
 const Colors = types.Colors;
 
-/// SDL2 Renderer wrapper with bitmap font
+/// SDL3 renderer wrapper with bitmap font
 pub const Renderer = struct {
     sdl_renderer: *c.SDL_Renderer,
 
@@ -23,20 +23,29 @@ pub const Renderer = struct {
         _ = c.SDL_RenderClear(self.sdl_renderer);
     }
 
+    fn fRect(x: i32, y: i32, w: i32, h: i32) c.SDL_FRect {
+        return .{
+            .x = @floatFromInt(x),
+            .y = @floatFromInt(y),
+            .w = @floatFromInt(w),
+            .h = @floatFromInt(h),
+        };
+    }
+
     pub fn present(self: *Renderer) void {
-        c.SDL_RenderPresent(self.sdl_renderer);
+        _ = c.SDL_RenderPresent(self.sdl_renderer);
     }
 
     pub fn fillRect(self: *Renderer, x: i32, y: i32, w: i32, h: i32, col: u32) void {
         Colors.setRenderColor(self.sdl_renderer, col);
-        const rect = c.SDL_Rect{ .x = x, .y = y, .w = w, .h = h };
+        const rect = fRect(x, y, w, h);
         _ = c.SDL_RenderFillRect(self.sdl_renderer, &rect);
     }
 
     pub fn drawRect(self: *Renderer, x: i32, y: i32, w: i32, h: i32, col: u32) void {
         Colors.setRenderColor(self.sdl_renderer, col);
-        const rect = c.SDL_Rect{ .x = x, .y = y, .w = w, .h = h };
-        _ = c.SDL_RenderDrawRect(self.sdl_renderer, &rect);
+        const rect = fRect(x, y, w, h);
+        _ = c.SDL_RenderRect(self.sdl_renderer, &rect);
     }
 
     pub fn drawRoundedRect(self: *Renderer, x: i32, y: i32, w: i32, h: i32, col: u32, filled: bool) void {
@@ -60,7 +69,7 @@ pub const Renderer = struct {
                 if (font.getPixel(char_index, column, row)) {
                     const px = x + @as(i32, @intCast(column)) * scale;
                     const py = y + @as(i32, @intCast(row)) * scale;
-                    const rect = c.SDL_Rect{ .x = px, .y = py, .w = scale, .h = scale };
+                    const rect = fRect(px, py, scale, scale);
                     _ = c.SDL_RenderFillRect(self.sdl_renderer, &rect);
                 }
             }

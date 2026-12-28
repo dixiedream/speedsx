@@ -801,8 +801,6 @@ pub fn importAudioFile(
     convertAndCopyAudio(allocator, io, source_path, dest_path) catch |err| {
         result.error_message = switch (err) {
             error.FileNotFound => "Source file not found",
-            error.OutOfMemory => "Out of memory",
-            error.InvalidFormat => "Invalid audio format",
             error.ConversionFailed => "Audio conversion failed",
             error.WriteError => "Failed to write file",
             error.PathTooLong => "Path too long",
@@ -865,7 +863,7 @@ pub fn importAudioFile(
 }
 
 /// Convert audio file to 44.1kHz 16-bit stereo WAV and copy to destination
-fn convertAndCopyAudio(allocator: Allocator, io: std.Io, source_path: []const u8, dest_path: []const u8) !void {
+fn convertAndCopyAudio(_: Allocator, io: std.Io, source_path: []const u8, dest_path: []const u8) !void {
     const sdl = @import("sdl.zig");
     const c = sdl.c;
 
@@ -875,83 +873,51 @@ fn convertAndCopyAudio(allocator: Allocator, io: std.Io, source_path: []const u8
     @memcpy(src_path_buf[0..source_path.len], source_path);
     src_path_buf[source_path.len] = 0;
 
-    // Load source audio file using SDL
-    const rw = c.SDL_RWFromFile(&src_path_buf, "rb");
-    if (rw == null) {
-        return error.FileNotFound;
-    }
-
     var source_spec: c.SDL_AudioSpec = std.mem.zeroes(c.SDL_AudioSpec);
     var audio_buf: [*c]u8 = undefined;
     var audio_len: u32 = undefined;
 
-    const load_result = c.SDL_LoadWAV_RW(rw, 1, &source_spec, &audio_buf, &audio_len);
-    if (load_result == null) {
-        return error.InvalidFormat;
+    if (!c.SDL_LoadWAV(&src_path_buf, &source_spec, &audio_buf, &audio_len)) {
+        return error.FileNotFound;
     }
-    defer c.SDL_FreeWAV(audio_buf);
+    defer c.SDL_free(audio_buf);
 
-    // Target format: 44100Hz, 16-bit signed little-endian, stereo
-    const target_freq: c_int = 44100;
-    const target_format: u16 = c.AUDIO_S16LSB;
-    const target_channels: u8 = 2;
+    const target_spec = c.SDL_AudioSpec{
+        .format = c.SDL_AUDIO_S16LE,
+        .channels = 2,
+        .freq = 44100,
+    };
 
-    // Check if conversion is needed
-    const needs_conversion = source_spec.freq != target_freq or
-        source_spec.format != target_format or
-        source_spec.channels != target_channels;
+    const needs_conversion = source_spec.freq != target_spec.freq or
+        source_spec.format != target_spec.format or
+        source_spec.channels != target_spec.channels;
 
     var final_data: []const u8 = undefined;
     var final_len: u32 = undefined;
-    var converted_buf: ?[]u8 = null;
+    var sdl_converted: [*c]u8 = null;
+    var sdl_converted_len: c_int = 0;
+    defer if (sdl_converted != null) c.SDL_free(sdl_converted);
 
     if (needs_conversion) {
-        // Build audio converter
-        var cvt: c.SDL_AudioCVT = undefined;
-        const build_result = c.SDL_BuildAudioCVT(
-            &cvt,
-            source_spec.format,
-            source_spec.channels,
-            source_spec.freq,
-            target_format,
-            target_channels,
-            target_freq,
-        );
-
-        if (build_result < 0) {
+        if (!c.SDL_ConvertAudioSamples(
+            &source_spec,
+            audio_buf,
+            @intCast(audio_len),
+            &target_spec,
+            &sdl_converted,
+            &sdl_converted_len,
+        )) {
             return error.ConversionFailed;
         }
-
-        if (build_result == 0) {
-            // No conversion needed after all
-            final_data = audio_buf[0..audio_len];
-            final_len = audio_len;
-        } else {
-            // Allocate buffer for conversion
-            const needed_len: usize = @intCast(@as(u64, audio_len) * @as(u64, @intCast(cvt.len_mult)));
-            converted_buf = allocator.alloc(u8, needed_len) catch return error.OutOfMemory;
-
-            @memcpy(converted_buf.?[0..audio_len], audio_buf[0..audio_len]);
-
-            cvt.len = @intCast(audio_len);
-            cvt.buf = converted_buf.?.ptr;
-
-            if (c.SDL_ConvertAudio(&cvt) < 0) {
-                allocator.free(converted_buf.?);
-                return error.ConversionFailed;
-            }
-
-            final_data = converted_buf.?[0..@intCast(cvt.len_cvt)];
-            final_len = @intCast(cvt.len_cvt);
-        }
+        final_data = sdl_converted[0..@intCast(sdl_converted_len)];
+        final_len = @intCast(sdl_converted_len);
     } else {
         final_data = audio_buf[0..audio_len];
         final_len = audio_len;
     }
-    defer if (converted_buf) |buf| allocator.free(buf);
 
     // Write WAV file
-    try writeWavFile(io, dest_path, final_data, final_len, target_freq, target_channels);
+    try writeWavFile(io, dest_path, final_data, final_len, target_spec.freq, @intCast(target_spec.channels));
 }
 
 /// Write audio data as a WAV file (44.1kHz 16-bit stereo)

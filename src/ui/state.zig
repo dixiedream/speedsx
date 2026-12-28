@@ -158,6 +158,7 @@ pub const EditorUI = struct {
     pub fn selectAllTextInput(self: *EditorUI) void {
         self.text_input.selection_start = 0;
         self.text_input.selection_end = self.text_input.input_len;
+        self.text_input.selection_anchor = 0;
         self.text_input.has_selection = self.text_input.input_len > 0;
         self.text_input.cursor_pos = self.text_input.input_len;
         self.text_input.cursor_blink = 0;
@@ -270,35 +271,82 @@ pub const EditorUI = struct {
         self.text_input.cursor_blink = 0;
     }
 
+    fn updateSelectionRangeFromAnchor(self: *EditorUI) void {
+        const anchor = self.text_input.selection_anchor;
+        const cursor = self.text_input.cursor_pos;
+        self.text_input.selection_start = @min(anchor, cursor);
+        self.text_input.selection_end = @max(anchor, cursor);
+        self.text_input.has_selection = self.text_input.selection_start != self.text_input.selection_end;
+    }
+
+    fn beginSelectionIfNeeded(self: *EditorUI) void {
+        if (!self.text_input.has_selection) {
+            self.text_input.selection_anchor = self.text_input.cursor_pos;
+            self.text_input.has_selection = true;
+        }
+    }
+
     /// Move cursor left
-    pub fn moveCursorLeft(self: *EditorUI) void {
-        self.clearTextSelection();
+    pub fn moveCursorLeft(self: *EditorUI, extend_selection: bool) void {
+        if (!extend_selection) {
+            self.clearTextSelection();
+            if (self.text_input.cursor_pos > 0) {
+                self.text_input.cursor_pos -= 1;
+                self.text_input.cursor_blink = 0;
+            }
+            return;
+        }
+        self.beginSelectionIfNeeded();
         if (self.text_input.cursor_pos > 0) {
             self.text_input.cursor_pos -= 1;
-            self.text_input.cursor_blink = 0;
         }
+        self.updateSelectionRangeFromAnchor();
+        self.text_input.cursor_blink = 0;
     }
 
     /// Move cursor right
-    pub fn moveCursorRight(self: *EditorUI) void {
-        self.clearTextSelection();
+    pub fn moveCursorRight(self: *EditorUI, extend_selection: bool) void {
+        if (!extend_selection) {
+            self.clearTextSelection();
+            if (self.text_input.cursor_pos < self.text_input.input_len) {
+                self.text_input.cursor_pos += 1;
+                self.text_input.cursor_blink = 0;
+            }
+            return;
+        }
+        self.beginSelectionIfNeeded();
         if (self.text_input.cursor_pos < self.text_input.input_len) {
             self.text_input.cursor_pos += 1;
-            self.text_input.cursor_blink = 0;
         }
+        self.updateSelectionRangeFromAnchor();
+        self.text_input.cursor_blink = 0;
     }
 
     /// Move cursor to start
-    pub fn moveCursorHome(self: *EditorUI) void {
-        self.clearTextSelection();
+    pub fn moveCursorHome(self: *EditorUI, extend_selection: bool) void {
+        if (!extend_selection) {
+            self.clearTextSelection();
+            self.text_input.cursor_pos = 0;
+            self.text_input.cursor_blink = 0;
+            return;
+        }
+        self.beginSelectionIfNeeded();
         self.text_input.cursor_pos = 0;
+        self.updateSelectionRangeFromAnchor();
         self.text_input.cursor_blink = 0;
     }
 
     /// Move cursor to end
-    pub fn moveCursorEnd(self: *EditorUI) void {
-        self.clearTextSelection();
+    pub fn moveCursorEnd(self: *EditorUI, extend_selection: bool) void {
+        if (!extend_selection) {
+            self.clearTextSelection();
+            self.text_input.cursor_pos = self.text_input.input_len;
+            self.text_input.cursor_blink = 0;
+            return;
+        }
+        self.beginSelectionIfNeeded();
         self.text_input.cursor_pos = self.text_input.input_len;
+        self.updateSelectionRangeFromAnchor();
         self.text_input.cursor_blink = 0;
     }
 

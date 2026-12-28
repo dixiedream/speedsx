@@ -713,18 +713,12 @@ pub fn drawTextInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i32, h: i32
     const text_y = y + @divFloor(h - 6, 2);
     const text_x: i32 = x + 4;
 
-    if (is_focused and ui.text_input.has_selection) {
-        const sel_a = ui.text_input.selection_start;
-        const sel_b = ui.text_input.selection_end;
-        if (sel_a != sel_b) {
-            const sel_start: u8 = @min(sel_a, sel_b);
-            const sel_end: u8 = @max(sel_a, sel_b);
-            const sel_w: i32 = @as(i32, sel_end - sel_start) * 5;
-            r.fillRect(text_x + @as(i32, sel_start) * 5, y + 2, sel_w, h - 4, Colors.accent_dark);
-        }
+    if (is_focused) {
+        const visible = if (display_text.len > 0) display_text[0..display_len] else "";
+        widgets.drawTextFieldSelectionAndText(r, ui, text_x, y, h, text_y, visible);
+    } else if (display_text.len > 0) {
+        r.drawTextSmall(display_text[0..display_len], text_x, text_y, Colors.text);
     }
-
-    r.drawTextSmall(if (display_text.len > 0) display_text[0..display_len] else "", text_x, text_y, Colors.text);
 
     if (is_focused and ui.text_input.cursor_blink < 0.5) {
         const cursor_x = text_x + @as(i32, ui.text_input.cursor_pos) * 5;

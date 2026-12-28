@@ -448,3 +448,34 @@ pub fn lightenColor(col: u32, amount: f32) u32 {
     const white: u32 = 0xFFFFFFFF;
     return lerpColor(col, white, amount);
 }
+
+/// Semi-transparent band drawn over glyphs so selection stays visible on bitmap font.
+const text_selection_overlay: u32 = 0x803070C0;
+
+/// Draw field text and keyboard selection highlight (`display_text` may be truncated for width).
+pub fn drawTextFieldSelectionAndText(
+    r: *Renderer,
+    ui: *const EditorUI,
+    text_x: i32,
+    field_y: i32,
+    field_h: i32,
+    text_y: i32,
+    display_text: []const u8,
+) void {
+    if (display_text.len > 0) {
+        r.drawTextSmall(display_text, text_x, text_y, Colors.text);
+    }
+
+    if (!ui.text_input.has_selection) return;
+
+    const sel_a = ui.text_input.selection_start;
+    const sel_b = ui.text_input.selection_end;
+    if (sel_a == sel_b) return;
+
+    const sel_start: usize = @min(@as(usize, sel_a), @as(usize, sel_b));
+    const sel_end: usize = @min(@max(@as(usize, sel_a), @as(usize, sel_b)), display_text.len);
+    if (sel_start >= sel_end) return;
+
+    const sel_w: i32 = @as(i32, @intCast(sel_end - sel_start)) * 5;
+    r.fillRect(text_x + @as(i32, @intCast(sel_start)) * 5, field_y + 2, sel_w, field_h - 4, text_selection_overlay);
+}
