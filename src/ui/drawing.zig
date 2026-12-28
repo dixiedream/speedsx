@@ -538,43 +538,6 @@ pub fn applyKitChainNameInput(ui: *EditorUI, project: *models.Project) void {
     }
 }
 
-/// Draw MIDI config modal
-pub fn drawMidiConfig(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32, config: *models.MidiConfig) void {
-    const modal_w: i32 = 320;
-    const modal_h: i32 = 260;
-    const x = center_x - @divFloor(modal_w, 2);
-    const y = center_y - @divFloor(modal_h, 2);
-
-    r.fillRect(0, 0, 2000, 2000, 0xB0000000);
-
-    r.drawRoundedRect(x, y, modal_w, modal_h, Colors.panel, true);
-    r.drawRect(x, y, modal_w, modal_h, Colors.accent);
-    r.drawRect(x + 1, y + 1, modal_w - 2, modal_h - 2, Colors.accent);
-
-    r.drawTextLarge("MIDI CONFIG", x + 12, y + 10, Colors.text);
-
-    if (drawButton(r, ui, x + modal_w - 30, y + 8, 20, 18, "X", true)) {
-        ui.show_midi_config = false;
-    }
-
-    var current_y = y + 48;
-    const slider_x = x + 16;
-
-    drawSlider(r, ui, slider_x, current_y, 160, 10, &config.input_channel, 0, 16, "Input Ch (0=Omni)");
-    current_y += 35;
-
-    drawSlider(r, ui, slider_x, current_y, 160, 10, &config.output_channel, 0, 15, "Output Channel");
-    current_y += 35;
-
-    drawToggle(r, ui, slider_x, current_y, &config.local_control, "Local Control");
-    current_y += 25;
-
-    drawToggle(r, ui, slider_x, current_y, &config.send_program_change, "Send PC");
-    current_y += 25;
-
-    drawToggle(r, ui, slider_x, current_y, &config.receive_program_change, "Receive PC");
-}
-
 /// Draw wave editor modal
 pub fn drawWaveEditor(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32, sample: *models.Sample) types.WaveEditorAction {
     var action = types.WaveEditorAction{};
@@ -769,44 +732,6 @@ pub fn drawWaveEditor(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32,
     }
 
     return action;
-}
-
-/// Draw settings modal
-pub fn drawSettings(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32, project: *models.Project) void {
-    const modal_w: i32 = 320;
-    const modal_h: i32 = 220;
-    const x = center_x - @divFloor(modal_w, 2);
-    const y = center_y - @divFloor(modal_h, 2);
-
-    r.fillRect(0, 0, 2000, 2000, 0xB0000000);
-
-    r.drawRoundedRect(x, y, modal_w, modal_h, Colors.panel, true);
-    r.drawRect(x, y, modal_w, modal_h, Colors.accent);
-    r.drawRect(x + 1, y + 1, modal_w - 2, modal_h - 2, Colors.accent);
-
-    r.drawTextLarge("SETTINGS", x + 12, y + 10, Colors.text);
-
-    if (drawButton(r, ui, x + modal_w - 30, y + 8, 20, 18, "X", true)) {
-        ui.show_settings = false;
-    }
-
-    const kit = project.currentKit();
-    var current_y = y + 48;
-    const slider_x = x + 16;
-
-    var tempo_low: u8 = @truncate(kit.tempo & 0xFF);
-    drawSlider(r, ui, slider_x, current_y, 160, 10, &tempo_low, 40, 255, "Tempo (BPM)");
-    kit.tempo = tempo_low;
-    current_y += 35;
-
-    drawSlider(r, ui, slider_x, current_y, 160, 10, &kit.master_volume, 0, 127, "Master Volume");
-    current_y += 35;
-
-    drawSlider(r, ui, slider_x, current_y, 160, 10, &kit.master_fx_send, 0, 100, "Master FX Send");
-    current_y += 42;
-
-    if (drawButton(r, ui, slider_x, current_y, 80, 22, "Save", true)) {}
-    if (drawButton(r, ui, slider_x + 90, current_y, 80, 22, "Load", true)) {}
 }
 
 /// Draw Kit Chain editor modal

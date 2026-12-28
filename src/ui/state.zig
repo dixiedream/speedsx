@@ -39,11 +39,14 @@ pub const EditorUI = struct {
     selected_chain: u8 = 0,
     selected_chain_step: u8 = 0,
 
+    // Editor navigation
+    main_tab: types.EditorMainTab = .kit_editor,
+    global_category: types.GlobalSettingsCategory = .system,
+    global_trigger_pad: u8 = 0, // 0-8 = pads 1-9, 9-12 = ext 1-4
+
     // Panel visibility
     show_kit_browser: bool = true,
     show_sample_browser: bool = false,
-    show_settings: bool = false,
-    show_midi_config: bool = false,
     show_kit_chain: bool = false,
     show_wave_list: bool = true,
     show_kit_list: bool = true,
@@ -469,6 +472,12 @@ pub const EditorUI = struct {
             self.scroll.left_panel_scroll = std.math.clamp(self.scroll.left_panel_scroll, 0, self.scroll.left_panel_max_scroll);
             return;
         }
+
+        if (self.main_tab == .global_settings and self.isInBounds(self.scroll.global_settings_bounds)) {
+            self.scroll.global_settings_scroll -= scroll_y * scroll_speed;
+            self.scroll.global_settings_scroll = std.math.clamp(self.scroll.global_settings_scroll, 0, self.scroll.global_settings_max_scroll);
+            return;
+        }
     }
 
     /// Check if mouse is within given bounds
@@ -637,7 +646,7 @@ pub const EditorUI = struct {
 
     /// Check if any modal is blocking input
     pub fn isModalOpen(self: *const EditorUI) bool {
-        return self.show_sample_browser or self.show_midi_config or self.show_settings or self.show_kit_chain or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
+        return self.show_sample_browser or self.show_kit_chain or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
     }
 
     /// Set sample browser path

@@ -9,6 +9,7 @@ const _paths = @import("cli/paths.zig");
 const _storage = @import("cli/storage.zig");
 const _xml = @import("cli/xml.zig");
 const _xml_writer = @import("cli/xml_writer.zig");
+const _sysparam = @import("cli/sysparam.zig");
 const _spdsx_io = @import("spdsx_io.zig");
 
 comptime {
@@ -22,5 +23,6 @@ comptime {
     _ = _storage;
     _ = _xml;
     _ = _xml_writer;
+    _ = _sysparam;
     _ = _spdsx_io;
 }

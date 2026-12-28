@@ -1,4 +1,8 @@
 const std = @import("std");
+const cli_sysparam = @import("cli/sysparam.zig");
+
+/// Device-wide settings from SPD-SX SYSTEM/sysparam.spd
+pub const GlobalSettings = cli_sysparam.GlobalSysparam;
 
 /// A fixed-capacity string type that avoids repetitive array+length patterns
 pub fn BoundedString(comptime capacity: usize) type {
@@ -458,6 +462,7 @@ pub const Project = struct {
     kit_chain_library: KitChainLibrary = KitChainLibrary.init(),
     tag_library: TagLibrary = TagLibrary.init(),
     file_path: BoundedString(256) = .{},
+    global_settings: GlobalSettings = .init(),
 
     pub const MAX_KITS = 100;
 
@@ -465,6 +470,7 @@ pub const Project = struct {
         var project = Project{};
         _ = project.addKit(); // Start with one kit
         project.setName("Untitled Project");
+        project.global_settings = GlobalSettings.init();
         return project;
     }
 

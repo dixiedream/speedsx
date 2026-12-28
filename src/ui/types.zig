@@ -172,18 +172,58 @@ pub const DragDropState = struct {
     drop_target_pad: u8 = 0,
 };
 
+/// Primary editor view (toolbar)
+pub const EditorMainTab = enum {
+    kit_editor,
+    global_settings,
+};
+
+/// Global settings sub-tab (SPD-SX menu groups)
+pub const GlobalSettingsCategory = enum {
+    system,
+    display,
+    midi,
+    click,
+    audio,
+    trigger,
+    control,
+    master_fx,
+
+    pub fn label(self: GlobalSettingsCategory) []const u8 {
+        return switch (self) {
+            .system => "System",
+            .display => "Display",
+            .midi => "MIDI",
+            .click => "Click",
+            .audio => "Audio",
+            .trigger => "Trigger",
+            .control => "Control",
+            .master_fx => "Master FX",
+        };
+    }
+
+    pub const tab_count: usize = 8;
+
+    pub fn count() usize {
+        return tab_count;
+    }
+};
+
 /// Scroll state for lists
 pub const ScrollState = struct {
     wave_list_scroll: i32 = 0,
     kit_list_scroll: i32 = 0,
     kit_chain_scroll: i32 = 0,
     left_panel_scroll: i32 = 0,
+    global_settings_scroll: i32 = 0,
     wave_list_bounds: ScrollBounds = .{},
     kit_list_bounds: ScrollBounds = .{},
     left_panel_bounds: ScrollBounds = .{},
+    global_settings_bounds: ScrollBounds = .{},
     wave_list_max_scroll: i32 = 0,
     kit_list_max_scroll: i32 = 0,
     left_panel_max_scroll: i32 = 0,
+    global_settings_max_scroll: i32 = 0,
 };
 
 /// Scroll bounds rectangle

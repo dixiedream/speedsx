@@ -21,7 +21,6 @@ const App = struct {
     window: *c.SDL_Window,
     project: models.Project,
     editor_ui: ui.EditorUI,
-    midi_config: models.MidiConfig,
     config: Config,
     renderer: ui.Renderer,
     running: bool,
@@ -39,7 +38,6 @@ const App = struct {
             .window = window,
             .project = models.Project.init(),
             .editor_ui = ui.EditorUI.init(),
-            .midi_config = models.MidiConfig{},
             .config = Config{},
             .renderer = ui.Renderer.init(sdl_renderer),
             .running = true,
@@ -603,10 +601,6 @@ fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
                 app.editor_ui.closeContextMenu();
             } else if (app.editor_ui.show_sample_browser) {
                 app.editor_ui.closeSampleBrowser();
-            } else if (app.editor_ui.show_midi_config) {
-                app.editor_ui.show_midi_config = false;
-            } else if (app.editor_ui.show_settings) {
-                app.editor_ui.show_settings = false;
             } else if (app.editor_ui.show_kit_chain) {
                 app.editor_ui.show_kit_chain = false;
             }
@@ -661,10 +655,10 @@ fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
             }
         },
         c.SDLK_F1 => {
-            app.editor_ui.show_settings = !app.editor_ui.show_settings;
-        },
-        c.SDLK_F2 => {
-            app.editor_ui.show_midi_config = !app.editor_ui.show_midi_config;
+            app.editor_ui.main_tab = if (app.editor_ui.main_tab == .kit_editor)
+                .global_settings
+            else
+                .kit_editor;
         },
         c.SDLK_F3 => {
             if (app.editor_ui.show_sample_browser) {
@@ -1137,47 +1131,53 @@ fn draw(app: *App, width: c_int, height: c_int) void {
     const L = ui.Layout;
     const content_y = L.content_y;
 
-    const kit = app.project.currentKit();
-    const pad = kit.getPad(app.editor_ui.selected_pad);
-    ui.processDropdownPopupInput(&app.editor_ui, kit, pad);
+    const global_content_h = height - content_y - L.status_bar_height - L.file_bar_height - 12;
 
-    // Left panel: Kit Settings (Kit, Main, Mode, Sub, MIDI sections) - scrollable
-    const left_panel_height = height - content_y - L.status_bar_height - L.file_bar_height - 20;
-    ui.drawKitSettingsPanel(r, &app.editor_ui, L.left_panel_x, content_y + 8, left_panel_height, app.project.currentKit(), app.project.currentKit().getPad(app.editor_ui.selected_pad));
+    if (app.editor_ui.main_tab == .global_settings) {
+        ui.drawGlobalSettingsPanel(r, &app.editor_ui, 8, content_y + 4, width - 16, global_content_h, &app.project);
+    } else {
+        const kit = app.project.currentKit();
+        const pad = kit.getPad(app.editor_ui.selected_pad);
+        ui.processDropdownPopupInput(&app.editor_ui, kit, pad);
 
-    // Center: Pad grid
-    const grid_x = L.left_panel_width + L.grid_offset_x;
-    const grid_y = content_y + L.grid_offset_y;
-    ui.drawPadGrid(r, &app.editor_ui, grid_x, grid_y, app.project.currentKit());
+        // Left panel: Kit Settings (Kit, Main, Mode, Sub, MIDI sections) - scrollable
+        const left_panel_height = height - content_y - L.status_bar_height - L.file_bar_height - 20;
+        ui.drawKitSettingsPanel(r, &app.editor_ui, L.left_panel_x, content_y + 8, left_panel_height, app.project.currentKit(), app.project.currentKit().getPad(app.editor_ui.selected_pad));
 
-    // Auxiliary pads section (triggers & footswitches) below main pad grid
-    const aux_section_y = grid_y + L.pad_grid_height;
-    ui.drawAuxPadSection(r, &app.editor_ui, grid_x, aux_section_y, app.project.currentKit());
+        // Center: Pad grid
+        const grid_x = L.left_panel_width + L.grid_offset_x;
+        const grid_y = content_y + L.grid_offset_y;
+        ui.drawPadGrid(r, &app.editor_ui, grid_x, grid_y, app.project.currentKit());
 
-    // Right side panels
-    const right_panel_x = grid_x + L.pad_grid_width + L.right_panel_gap;
+        // Auxiliary pads section (triggers & footswitches) below main pad grid
+        const aux_section_y = grid_y + L.pad_grid_height;
+        ui.drawAuxPadSection(r, &app.editor_ui, grid_x, aux_section_y, app.project.currentKit());
 
-    // Wave list panel
-    if (app.editor_ui.show_wave_list) {
-        ui.drawWaveListPanel(r, &app.editor_ui, right_panel_x, content_y + 8, &app.project);
-    }
+        // Right side panels
+        const right_panel_x = grid_x + L.pad_grid_width + L.right_panel_gap;
 
-    // Kit list panel
-    const kit_list_x = right_panel_x + L.kit_list_width;
-    if (app.editor_ui.show_kit_list) {
-        ui.drawKitListPanel(r, &app.editor_ui, kit_list_x, content_y + 8, &app.project);
-    }
+        // Wave list panel
+        if (app.editor_ui.show_wave_list) {
+            ui.drawWaveListPanel(r, &app.editor_ui, right_panel_x, content_y + 8, &app.project);
+        }
 
-    // Action buttons (right side, below kit list)
-    const action_result = ui.drawActionButtons(r, &app.editor_ui, right_panel_x, content_y + L.action_buttons_y, &app.project);
-    if (action_result.play_sample) {
-        playCurrentPadSample(app);
-    }
-    if (action_result.stop_sample) {
-        app.audio_player.stop();
-    }
-    if (action_result.delete_wave) {
-        deleteWave(app, action_result.wave_to_delete);
+        // Kit list panel
+        const kit_list_x = right_panel_x + L.kit_list_width;
+        if (app.editor_ui.show_kit_list) {
+            ui.drawKitListPanel(r, &app.editor_ui, kit_list_x, content_y + 8, &app.project);
+        }
+
+        // Action buttons (right side, below kit list)
+        const action_result = ui.drawActionButtons(r, &app.editor_ui, right_panel_x, content_y + L.action_buttons_y, &app.project);
+        if (action_result.play_sample) {
+            playCurrentPadSample(app);
+        }
+        if (action_result.stop_sample) {
+            app.audio_player.stop();
+        }
+        if (action_result.delete_wave) {
+            deleteWave(app, action_result.wave_to_delete);
+        }
     }
 
     // File bar at bottom (with Open/Reload/Save)
@@ -1222,14 +1222,6 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         }
     }
 
-    if (app.editor_ui.show_midi_config) {
-        ui.drawMidiConfig(r, &app.editor_ui, center_x, center_y, &app.midi_config);
-    }
-
-    if (app.editor_ui.show_settings) {
-        ui.drawSettings(r, &app.editor_ui, center_x, center_y, &app.project);
-    }
-
     if (app.editor_ui.show_kit_chain) {
         const chain_action = ui.drawKitChainEditor(r, &app.editor_ui, center_x, center_y, &app.project);
         if (chain_action.close) {
@@ -1263,11 +1255,15 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         }
     }
 
-    // Value picker popups (pad/kit enum fields)
-    ui.drawDropdownPopup(r, &app.editor_ui, kit, pad);
+    if (app.editor_ui.main_tab == .kit_editor) {
+        const kit = app.project.currentKit();
+        const pad = kit.getPad(app.editor_ui.selected_pad);
+        // Value picker popups (pad/kit enum fields)
+        ui.drawDropdownPopup(r, &app.editor_ui, kit, pad);
 
-    // Draw context menus (on top of most elements)
-    _ = ui.drawPadContextMenu(r, &app.editor_ui, kit);
+        // Draw context menus (on top of most elements)
+        _ = ui.drawPadContextMenu(r, &app.editor_ui, kit);
+    }
 
     // Wave context menu
     const wave_menu_action = ui.drawWaveContextMenu(r, &app.editor_ui, &app.project);

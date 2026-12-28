@@ -266,25 +266,24 @@ pub fn drawToolbar(r: *Renderer, ui: *EditorUI, y: i32, width: i32) void {
 
     r.drawTextLarge("SpeedSX", 12, y + 8, Colors.accent);
 
-    var btn_x: i32 = width - 400;
-
-    if (drawButton(r, ui, btn_x, y + 6, 60, 26, "Kits", true)) {
-        ui.show_kit_browser = !ui.show_kit_browser;
+    const tab_y = y + 6;
+    if (drawButton(r, ui, 120, tab_y, 56, 26, "Kit", true)) {
+        ui.main_tab = .kit_editor;
     }
-    btn_x += 68;
+    if (ui.main_tab == .kit_editor) {
+        r.fillRect(120, tab_y + 24, 56, 2, Colors.accent);
+    }
+    if (drawButton(r, ui, 182, tab_y, 64, 26, "Global", true)) {
+        ui.main_tab = .global_settings;
+    }
+    if (ui.main_tab == .global_settings) {
+        r.fillRect(182, tab_y + 24, 64, 2, Colors.accent);
+    }
+
+    const btn_x: i32 = width - 140;
 
     if (drawButton(r, ui, btn_x, y + 6, 60, 26, "Chains", true)) {
         ui.show_kit_chain = !ui.show_kit_chain;
-    }
-    btn_x += 68;
-
-    if (drawButton(r, ui, btn_x, y + 6, 60, 26, "MIDI", true)) {
-        ui.show_midi_config = !ui.show_midi_config;
-    }
-    btn_x += 68;
-
-    if (drawButton(r, ui, btn_x, y + 6, 60, 26, "Settings", true)) {
-        ui.show_settings = !ui.show_settings;
     }
 }
 
@@ -778,8 +777,7 @@ pub const drawActionButtons = drawing.drawActionButtons;
 pub const drawFileBar = drawing.drawFileBar;
 pub const drawSampleBrowser = drawing.drawSampleBrowser;
 pub const applySampleBrowserPathInput = drawing.applySampleBrowserPathInput;
-pub const drawMidiConfig = drawing.drawMidiConfig;
-pub const drawSettings = drawing.drawSettings;
+pub const drawGlobalSettingsPanel = @import("ui/global_settings_panel.zig").drawGlobalSettingsPanel;
 pub const drawKitChainEditor = drawing.drawKitChainEditor;
 pub const applyKitChainNameInput = drawing.applyKitChainNameInput;
 pub const drawPadContextMenu = drawing.drawPadContextMenu;
