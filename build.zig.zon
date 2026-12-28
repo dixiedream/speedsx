@@ -7,8 +7,6 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "flake.nix",
-        "nix",
         "src",
         "scripts",
     },

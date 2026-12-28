@@ -34,15 +34,13 @@ SpeedSX is not distributed as official prebuilt binaries from this repository. P
 | **Flatpak** | Linux | [packaging/flatpak/](packaging/flatpak/) |
 | **Arch Linux (AUR)** | Arch and derivatives | [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
 
-GitHub **Releases** are tagged source snapshots with notes; use the table above or clone the tag and build.
-
 ## Building from source
 
-A local build links against **SDL3 on your machine** (pkg-config). SDL Zig bindings are vendored; no extra Zig packages are fetched at compile time. Optional: [Nix](https://nixos.org/download/) shell for pinned Zig + SDL3 (`nix develop -c zig build`). See [PACKAGING.md](PACKAGING.md) for portable archives and packager workflows.
+A local build links against **SDL3 on your machine** (pkg-config). SDL Zig bindings are vendored; no extra Zig packages are fetched at compile time. See [PACKAGING.md](PACKAGING.md) for portable archives and packager workflows.
 
 ### 1. Install Zig
 
-Use **[Zig 0.17.0](https://ziglang.org/download/)** — the same version as [CI](.github/workflows/build.yml) (Linux `test-core` via Nix). Other 0.17.x versions may work but are not what we test.
+Use **[Zig 0.17.0](https://ziglang.org/download/)**, matching `minimum_zig_version` in [`build.zig.zon`](build.zig.zon). Other 0.17.x versions may work but are untested.
 
 ```bash
 zig version   # should report 0.17.0
@@ -124,7 +122,7 @@ zig build
 # Release build (optimized, stripped)
 zig build -Doptimize=ReleaseFast -Dstrip=true
 
-# Core unit tests (same set CI runs on Linux)
+# Core unit tests
 zig build test-core
 
 # Build and run (forwards CLI args after --)
@@ -175,14 +173,9 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-Pushing a **semver** tag (`vX.Y.Z`) runs [`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml): validates `test-core` and opens a **source** GitHub Release with auto-generated notes. Build binaries locally or publish via AppImage / Flatpak / AUR — [PACKAGING.md](PACKAGING.md).
+This repository does not publish official binaries or automate GitHub Releases. Maintainers may use semver tags (`vX.Y.Z`) for their own bookkeeping; distribute builds via portable archives or community packaging — [PACKAGING.md](PACKAGING.md).
 
-```bash
-git tag v0.2.6
-git push origin v0.2.6
-```
-
-Manual dispatch of **Release Tag** runs tests only (no release upload).
+Before tagging, run `zig build test-core` locally.
 
 ## Contributing
 

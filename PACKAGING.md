@@ -1,26 +1,17 @@
 # Packaging and releases
 
-Official GitHub **releases are source-only** (tag + auto-generated notes). CI runs `zig build test-core` on Linux via Nix; it does not build or upload platform binaries.
-
-End users and packagers produce binaries on their machines or via distro formats. See [packaging/README.md](packaging/README.md).
+There is no GitHub Actions CI or automated release pipeline in this repository. End users and packagers produce binaries on their machines or via distro formats. See [packaging/README.md](packaging/README.md).
 
 ## Build from source
 
 See [README.md](README.md#building-from-source). Requires **Zig 0.17.0** and system **SDL3** (pkg-config).
-
-With [Nix](https://nixos.org/download/) (pins Zig + SDL3):
-
-```bash
-nix develop -c zig build
-nix develop -c zig build test-core
-```
 
 ## Portable archive
 
 `zig build release` (alias `zig build dist`) creates a self-contained tree under `zig-out/staging-<os>-<arch>/` and an archive in `zig-out/dist/`. Bundling uses [`scripts/bundle-sdl.sh`](scripts/bundle-sdl.sh) (and Windows [`scripts/bundle-windows-release.sh`](scripts/bundle-windows-release.sh)).
 
 ```bash
-nix develop -c zig build distcheck \
+zig build distcheck \
   -Doptimize=ReleaseFast \
   -Dstrip=true \
   -Dversion=0.2.6
@@ -47,19 +38,10 @@ Logic lives in [`src/build/SpeedsxDist.zig`](src/build/SpeedsxDist.zig).
 | **Flatpak** | [`packaging/flatpak/com.dixiedream.speedsx.yml`](packaging/flatpak/com.dixiedream.speedsx.yml) |
 | **Arch (AUR)** | [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) |
 
-## Tagged releases (maintainers)
+## Version tags (maintainers)
 
-Push a semver tag `vX.Y.Z`:
-
-```bash
-git tag v0.2.6
-git push origin v0.2.6
-```
-
-[`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml) runs tests and creates a GitHub Release with generated notes. Attach your own binaries or point users to AUR / Flatpak / build instructions.
-
-Dry-run tests without publishing: **Actions → Release Tag → Run workflow**.
+Optional semver tags (`vX.Y.Z`) are for git reference only. Run `zig build test-core` before tagging. Publish binaries through portable archives or the packaging paths above.
 
 ## Zig version
 
-Use **Zig 0.17.0**, matching `minimum_zig_version` in [`build.zig.zon`](build.zig.zon) and the Nix shell ([`flake.nix`](flake.nix)).
+Use **Zig 0.17.0**, matching `minimum_zig_version` in [`build.zig.zon`](build.zig.zon).
