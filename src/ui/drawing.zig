@@ -441,14 +441,18 @@ fn drawSampleBrowserPathInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i3
     const display_len = @min(display_text.len, max_chars);
 
     const text_y = y + @divFloor(h - 6, 2);
-    if (display_text.len > 0) {
-        r.drawTextSmall(display_text[0..display_len], x + 8, text_y, Colors.text);
+    const text_x: i32 = x + 8;
+    if (is_focused) {
+        const visible = if (display_text.len > 0) display_text[0..display_len] else "";
+        widgets.drawTextFieldSelectionAndText(r, ui, text_x, y, h, text_y, visible);
+    } else if (display_text.len > 0) {
+        r.drawTextSmall(display_text[0..display_len], text_x, text_y, Colors.text);
     } else {
-        r.drawTextSmall("/path/to/samples", x + 8, text_y, Colors.text_dim);
+        r.drawTextSmall("/path/to/samples", text_x, text_y, Colors.text_dim);
     }
 
     if (is_focused and ui.text_input.cursor_blink < 0.5) {
-        const cursor_x = x + 8 + @as(i32, ui.text_input.cursor_pos) * 5;
+        const cursor_x = text_x + @as(i32, ui.text_input.cursor_pos) * 5;
         r.fillRect(cursor_x, y + 4, 1, h - 8, Colors.text);
     }
 
@@ -498,14 +502,18 @@ fn drawKitChainNameInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i32, h:
     const display_len = @min(display_text.len, max_chars);
 
     const text_y = y + @divFloor(h - 6, 2);
-    if (display_text.len > 0) {
-        r.drawTextSmall(display_text[0..display_len], x + 6, text_y, Colors.accent);
+    const text_x: i32 = x + 6;
+    if (is_focused) {
+        const visible = if (display_text.len > 0) display_text[0..display_len] else "";
+        widgets.drawTextFieldSelectionAndText(r, ui, text_x, y, h, text_y, visible);
+    } else if (display_text.len > 0) {
+        r.drawTextSmall(display_text[0..display_len], text_x, text_y, Colors.accent);
     } else {
-        r.drawTextSmall("Enter chain name...", x + 6, text_y, Colors.text_dim);
+        r.drawTextSmall("Enter chain name...", text_x, text_y, Colors.text_dim);
     }
 
     if (is_focused and ui.text_input.cursor_blink < 0.5) {
-        const cursor_x = x + 6 + @as(i32, ui.text_input.cursor_pos) * 5;
+        const cursor_x = text_x + @as(i32, ui.text_input.cursor_pos) * 5;
         r.fillRect(cursor_x, y + 3, 1, h - 6, Colors.text);
     }
 
@@ -1361,14 +1369,18 @@ fn drawStartupPathInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i32, h: 
     const display_len = @min(display_text.len, max_chars);
 
     const text_y = y + @divFloor(h - 6, 2);
-    if (display_text.len > 0) {
-        r.drawTextSmall(display_text[0..display_len], x + 8, text_y, Colors.text);
+    const text_x: i32 = x + 8;
+    if (is_focused) {
+        const visible = if (display_text.len > 0) display_text[0..display_len] else "";
+        widgets.drawTextFieldSelectionAndText(r, ui, text_x, y, h, text_y, visible);
+    } else if (display_text.len > 0) {
+        r.drawTextSmall(display_text[0..display_len], text_x, text_y, Colors.text);
     } else {
-        r.drawTextSmall("Enter path here...", x + 8, text_y, Colors.text_dim);
+        r.drawTextSmall("Enter path here...", text_x, text_y, Colors.text_dim);
     }
 
     if (is_focused and ui.text_input.cursor_blink < 0.5) {
-        const cursor_x = x + 8 + @as(i32, ui.text_input.cursor_pos) * 5;
+        const cursor_x = text_x + @as(i32, ui.text_input.cursor_pos) * 5;
         r.fillRect(cursor_x, y + 4, 1, h - 8, Colors.text);
     }
 

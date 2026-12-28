@@ -153,6 +153,7 @@ pub const TextInputState = struct {
     cursor_pos: u8 = 0,
     selection_start: u8 = 0,
     selection_end: u8 = 0,
+    selection_anchor: u8 = 0,
     has_selection: bool = false,
     cursor_blink: f32 = 0,
     text_field_clicked_this_frame: bool = false,
