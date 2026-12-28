@@ -76,7 +76,7 @@ brew install sdl3
 
 **Windows (MSYS2):** open **MSYS2 MinGW 64-bit** and run:
 ```bash
-pacman -S mingw-w64-x86_64-SDL3 mingw-w64-x86_64-pkg-config
+pacman -S mingw-w64-x86_64-sdl3 mingw-w64-x86_64-pkg-config
 ```
 
 Before `zig build` in **Git Bash**, **MSYS2**, or CI-like shells, put MinGW on `PATH` and point pkg-config at SDL3:
