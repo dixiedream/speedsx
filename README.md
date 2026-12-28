@@ -22,26 +22,27 @@ SpeedSX provides a graphical interface for editing Roland SPD-SX configurations 
 - **MIDI Configuration** - Set per-pad MIDI notes, channels, and gate times
 - **Native Performance** - Built with Zig for fast startup and low memory usage
 
-## Download (release binaries)
+## Installation
 
-GitHub Releases ship self-contained archives for each platform. Extract the archive and run the executable from that folder:
+SpeedSX is not distributed as official prebuilt binaries from this repository. Pick one of:
 
-- **Linux** — `speedsx` with SDL3 in `lib/` (no system SDL install required).
-- **macOS** — `speedsx` with SDL3 in `lib/` (no system install required).
-- **Windows** — `speedsx.exe` and `SDL3.dll` in the same folder.
+| Method | Platform | Where |
+|--------|----------|--------|
+| **Build from source** | Linux, macOS, Windows | Below |
+| **Portable archive** | Linux / macOS / Windows | You build with `zig build release` — [PACKAGING.md](PACKAGING.md) |
+| **AppImage** | Linux x86_64 | [packaging/appimage/](packaging/appimage/) |
+| **Flatpak** | Linux | [packaging/flatpak/](packaging/flatpak/) |
+| **Arch Linux (AUR)** | Arch and derivatives | [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
 
-```bash
-./speedsx --help
-./speedsx --version
-```
+GitHub **Releases** are tagged source snapshots with notes; use the table above or clone the tag and build.
 
 ## Building from source
 
-End-user [release archives](#download-release-binaries) bundle SDL3. A **developer build** links against SDL3 on your machine and does not download extra Zig packages at compile time (SDL bindings are vendored in the repo). See [PACKAGING.md](PACKAGING.md) for how maintainers build releases (Nix + `zig build distcheck`).
+A local build links against **SDL3 on your machine** (pkg-config). SDL Zig bindings are vendored; no extra Zig packages are fetched at compile time. Optional: [Nix](https://nixos.org/download/) shell for pinned Zig + SDL3 (`nix develop -c zig build`). See [PACKAGING.md](PACKAGING.md) for portable archives and packager workflows.
 
 ### 1. Install Zig
 
-Use **[Zig 0.17.0](https://ziglang.org/download/)** — the same version as [CI](.github/workflows/build.yml). Other 0.17.x versions may work but are not what we test.
+Use **[Zig 0.17.0](https://ziglang.org/download/)** — the same version as [CI](.github/workflows/build.yml) (Linux `test-core` via Nix). Other 0.17.x versions may work but are not what we test.
 
 ```bash
 zig version   # should report 0.17.0
@@ -123,7 +124,7 @@ zig build
 # Release build (optimized, stripped)
 zig build -Doptimize=ReleaseFast -Dstrip=true
 
-# Core unit tests (same set CI runs)
+# Core unit tests (same set CI runs on Linux)
 zig build test-core
 
 # Build and run (forwards CLI args after --)
@@ -174,16 +175,14 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-Pushing a **semver** tag (`vX.Y.Z`) runs [`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml): per-platform `zig build distcheck`, then a GitHub Release with `SHA256SUMS`. Details in [PACKAGING.md](PACKAGING.md).
+Pushing a **semver** tag (`vX.Y.Z`) runs [`.github/workflows/release-tag.yml`](.github/workflows/release-tag.yml): validates `test-core` and opens a **source** GitHub Release with auto-generated notes. Build binaries locally or publish via AppImage / Flatpak / AUR — [PACKAGING.md](PACKAGING.md).
 
 ```bash
 git tag v0.2.6
 git push origin v0.2.6
 ```
 
-Dry-run a version without publishing: **Actions → Release Tag → Run workflow** (manual dispatch does not upload a release).
-
-Add release notes on GitHub after the release is created (the workflow uploads binaries only).
+Manual dispatch of **Release Tag** runs tests only (no release upload).
 
 ## Contributing
 

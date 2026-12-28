@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SpeedSX
+Comment=Roland SPD-SX configuration editor
+Exec=speedsx
+Icon=speedsx
+Terminal=false
+Categories=Audio;AudioVideo;
+StartupNotify=true

@@ -6,148 +6,18 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build (${{ matrix.asset_id }})
+  test:
+    name: test-core (Linux)
     if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/')
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: x86_64
-            zig_target: x86_64-linux-gnu
-            asset_id: linux-x86_64
-            cross_target: false
-
-          - os: ubuntu-24.04-arm
-            arch: aarch64
-            zig_target: aarch64-linux-gnu
-            asset_id: linux-aarch64
-            cross_target: false
-
-          - os: macos-15-intel
-            arch: x86_64
-            zig_target: x86_64-macos
-            asset_id: macos-x86_64
-            cross_target: false
-
-          - os: macos-latest
-            arch: aarch64
-            zig_target: aarch64-macos
-            asset_id: macos-aarch64
-            cross_target: false
-
-          # Windows x86_64 (MinGW; explicit target matches MSYS2 SDL3)
-          - os: windows-latest
-            arch: x86_64
-            zig_target: x86_64-windows-gnu
-            asset_id: windows-x86_64
-            cross_target: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Cache Zig
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cache/zig
-            .zig-cache
-          key: zig-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/*.zig', 'src/bindings/**') }}
-          restore-keys: zig-${{ runner.os }}-${{ matrix.arch }}-
-
       - name: Install Nix
-        if: matrix.asset_id == 'linux-aarch64'
         uses: DeterminateSystems/nix-installer-action@main
 
-      - name: Install SDL3 (Linux)
-        if: startsWith(matrix.os, 'ubuntu') && matrix.asset_id != 'linux-aarch64'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libsdl3-dev patchelf
-
-      - name: Cache Homebrew (macOS Apple Silicon)
-        if: matrix.os == 'macos-latest'
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/Library/Caches/Homebrew
-            /opt/homebrew
-          key: brew-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/build.zig') }}
-
-      - name: Cache Homebrew (macOS Intel)
-        if: matrix.os == 'macos-15-intel'
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/Library/Caches/Homebrew
-            /usr/local/Homebrew
-            /usr/local/Cellar
-          key: brew-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('**/build.zig') }}
-
-      - name: Install SDL3 (macOS)
-        if: startsWith(matrix.os, 'macos')
-        run: |
-          brew install sdl3 pkg-config
-          echo "PKG_CONFIG_PATH=$(brew --prefix sdl3)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
-
-      - name: Install SDL3 (Windows)
-        if: startsWith(matrix.os, 'windows')
-        id: msys2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: true
-          install: >-
-            mingw-w64-x86_64-sdl3
-            mingw-w64-x86_64-pkg-config
-
-      - name: Configure MSYS2 environment
-        if: startsWith(matrix.os, 'windows')
-        shell: bash
-        run: |
-          MSYS2="${{ steps.msys2.outputs.msys2-location }}"
-          echo "MSYS2_ROOT=$MSYS2" >> "$GITHUB_ENV"
-          echo "PKG_CONFIG_PATH=${MSYS2//\\//}/mingw64/lib/pkgconfig" >> "$GITHUB_ENV"
-          if command -v cygpath >/dev/null 2>&1; then
-            MSYS2_UNIX="$(cygpath -u "$MSYS2")"
-          else
-            drive="${MSYS2:0:1}"
-            rest="${MSYS2:2}"
-            rest="${rest//\\//}"
-            MSYS2_UNIX="/${drive,,}${rest}"
-          fi
-          echo "${MSYS2_UNIX}/mingw64/bin" >> "$GITHUB_PATH"
-          echo "${MSYS2_UNIX}/usr/bin" >> "$GITHUB_PATH"
-
-      - name: Install Zig
-        if: matrix.asset_id != 'linux-aarch64'
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.0
-
-      - name: Build
-        shell: bash
-        run: |
-          TARGET_ARGS=()
-          if [[ "${{ matrix.cross_target }}" == "true" ]]; then
-            TARGET_ARGS=(-Dtarget=${{ matrix.zig_target }})
-          fi
-          if [[ "${{ matrix.asset_id }}" == "linux-aarch64" ]]; then
-            nix develop -c zig build "${TARGET_ARGS[@]}"
-          else
-            zig build "${TARGET_ARGS[@]}"
-          fi
-
       - name: Run core unit tests
-        shell: bash
-        run: |
-          if [[ "${{ matrix.asset_id }}" == "linux-aarch64" ]]; then
-            nix develop -c zig build test-core
-          else
-            zig build test-core
-          fi
+        run: nix develop -c zig build test-core
