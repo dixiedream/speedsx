@@ -519,10 +519,36 @@ pub const EditorUI = struct {
         };
     }
 
+    pub fn openU8ValueDropdown(
+        self: *EditorUI,
+        anchor_x: i32,
+        anchor_y: i32,
+        anchor_w: i32,
+        anchor_h: i32,
+        target: *u8,
+        min_val: u8,
+        max_val: u8,
+        mode: types.U8DropdownLabelMode,
+        option_labels: []const []const u8,
+    ) void {
+        const count: usize = switch (mode) {
+            .table => option_labels.len,
+            else => @as(usize, max_val - min_val) + 1,
+        };
+        self.openDropdown(.u8_value, anchor_x, anchor_y, anchor_w, anchor_h, count);
+        self.dropdown_popup.u8_target = target;
+        self.dropdown_popup.u8_min = min_val;
+        self.dropdown_popup.u8_max = max_val;
+        self.dropdown_popup.u8_label_mode = mode;
+        self.dropdown_popup.u8_option_labels = option_labels;
+    }
+
     pub fn closeDropdown(self: *EditorUI) void {
         self.dropdown_popup.open = false;
         self.dropdown_popup.field_id = .none;
         self.dropdown_popup.scroll = 0;
+        self.dropdown_popup.u8_target = null;
+        self.dropdown_popup.u8_option_labels = &.{};
     }
 
     pub fn openContextMenu(self: *EditorUI, pad_index: u8) void {

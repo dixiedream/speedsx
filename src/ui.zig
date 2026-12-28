@@ -47,6 +47,10 @@ pub const drawEnumDropdown = widgets.drawEnumDropdown;
 pub const drawBoolDropdown = widgets.drawBoolDropdown;
 pub const drawDropdownPopup = widgets.drawDropdownPopup;
 pub const processDropdownPopupInput = widgets.processDropdownPopupInput;
+pub const drawU8ValueDropdownPopup = widgets.drawU8ValueDropdownPopup;
+pub const processU8ValueDropdownInput = widgets.processU8ValueDropdownInput;
+pub const drawU8StepperSlider = widgets.drawU8StepperSlider;
+pub const formatU8DropdownOption = widgets.formatU8DropdownOption;
 pub const DropdownFieldId = types.DropdownFieldId;
 pub const drawToggle = widgets.drawToggle;
 pub const lerpColor = widgets.lerpColor;
@@ -267,22 +271,31 @@ pub fn drawToolbar(r: *Renderer, ui: *EditorUI, y: i32, width: i32) void {
     r.drawTextLarge("SpeedSX", 12, y + 8, Colors.accent);
 
     const tab_y = y + 6;
-    if (drawButton(r, ui, 120, tab_y, 56, 26, "Kit", true)) {
+    const tab_h: i32 = 26;
+    const tab_gap: i32 = 6;
+    const kit_w: i32 = 56;
+    const global_w: i32 = 64;
+    const chains_w: i32 = 60;
+    const group_w = kit_w + tab_gap + global_w + tab_gap + chains_w;
+    var tab_x: i32 = width - 12 - group_w;
+
+    if (drawButton(r, ui, tab_x, tab_y, kit_w, tab_h, "Kit", true)) {
         ui.main_tab = .kit_editor;
     }
     if (ui.main_tab == .kit_editor) {
-        r.fillRect(120, tab_y + 24, 56, 2, Colors.accent);
+        r.fillRect(tab_x, tab_y + 24, kit_w, 2, Colors.accent);
     }
-    if (drawButton(r, ui, 182, tab_y, 64, 26, "Global", true)) {
+    tab_x += kit_w + tab_gap;
+
+    if (drawButton(r, ui, tab_x, tab_y, global_w, tab_h, "Global", true)) {
         ui.main_tab = .global_settings;
     }
     if (ui.main_tab == .global_settings) {
-        r.fillRect(182, tab_y + 24, 64, 2, Colors.accent);
+        r.fillRect(tab_x, tab_y + 24, global_w, 2, Colors.accent);
     }
+    tab_x += global_w + tab_gap;
 
-    const btn_x: i32 = width - 140;
-
-    if (drawButton(r, ui, btn_x, y + 6, 60, 26, "Chains", true)) {
+    if (drawButton(r, ui, tab_x, tab_y, chains_w, tab_h, "Chains", true)) {
         ui.show_kit_chain = !ui.show_kit_chain;
     }
 }

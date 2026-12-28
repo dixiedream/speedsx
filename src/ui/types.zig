@@ -253,6 +253,24 @@ pub const DropdownFieldId = enum {
     fx1_type,
     fx2_switch,
     fx2_type,
+    /// Global settings (and other) u8 fields with a scrollable option list
+    u8_value,
+};
+
+/// How to label each option in a u8_value dropdown popup
+pub const U8DropdownLabelMode = enum {
+    table,
+    level,
+    midi_cc,
+    midi_channel,
+    eq_gain_db,
+    lcd_scale,
+    sensitivity,
+    click_pan,
+    startup_kit,
+    wave_index,
+    preset_index,
+    xtalk_percent,
 };
 
 /// Open select-style dropdown popup (one at a time)
@@ -269,6 +287,11 @@ pub const DropdownPopupState = struct {
     item_count: u8 = 0,
     scroll: i32 = 0,
     max_scroll: i32 = 0,
+    u8_target: ?*u8 = null,
+    u8_min: u8 = 0,
+    u8_max: u8 = 0,
+    u8_label_mode: U8DropdownLabelMode = .table,
+    u8_option_labels: []const []const u8 = &.{},
 };
 
 /// Context menu type

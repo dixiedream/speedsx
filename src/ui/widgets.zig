@@ -7,8 +7,10 @@ const state = @import("state.zig");
 
 const Colors = types.Colors;
 const DropdownFieldId = types.DropdownFieldId;
+const U8DropdownLabelMode = types.U8DropdownLabelMode;
 const Renderer = renderer.Renderer;
 const EditorUI = state.EditorUI;
+const global_labels = @import("global_setting_labels.zig");
 
 const item_h: i32 = 20;
 const max_visible_items: i32 = 8;
@@ -167,9 +169,206 @@ fn processBoolPopupInput(ui: *EditorUI, pop: *types.DropdownPopupState, value: *
     consumeDropdownClick(ui);
 }
 
+pub fn formatU8DropdownOption(buf: []u8, mode: U8DropdownLabelMode, value: u8, table: []const []const u8) []const u8 {
+    return switch (mode) {
+        .table => if (value < table.len) table[value] else "?",
+        .level => global_labels.formatLevel(buf, value),
+        .midi_cc => global_labels.formatMidiCc(buf, value),
+        .midi_channel => global_labels.formatMidiChannel(buf, value),
+        .eq_gain_db => global_labels.formatEqGainDb(buf, value),
+        .lcd_scale => global_labels.formatLcdScale(buf, value),
+        .sensitivity => global_labels.formatSensitivity(buf, value),
+        .click_pan => global_labels.formatClickPan(buf, value),
+        .startup_kit => global_labels.formatStartupKit(buf, value),
+        .wave_index => global_labels.formatWaveIndex(buf, value),
+        .preset_index => global_labels.formatPreset(buf, value),
+        .xtalk_percent => global_labels.formatXtalkPercent(buf, value),
+    };
+}
+
+/// Draw trigger for a u8 field backed by a scrollable value list (global settings, etc.)
+pub fn drawU8ValueDropdown(
+    r: *Renderer,
+    ui: *EditorUI,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    value: *u8,
+    label: []const u8,
+    current_text: []const u8,
+    min_val: u8,
+    max_val: u8,
+    mode: U8DropdownLabelMode,
+    option_labels: []const []const u8,
+) void {
+    drawDropdownTrigger(r, ui, .u8_value, x, y, w, h, current_text, label);
+
+    if (!ui.isModalOpen() and ui.isClicked(x, y, w, h)) {
+        if (ui.dropdown_popup.open and ui.dropdown_popup.field_id == .u8_value and ui.dropdown_popup.u8_target == value) {
+            ui.closeDropdown();
+        } else {
+            ui.openU8ValueDropdown(x, y, w, h, value, min_val, max_val, mode, option_labels);
+        }
+    }
+}
+
+pub fn processU8ValueDropdownInput(ui: *EditorUI) void {
+    if (!ui.dropdown_popup.open or ui.dropdown_popup.field_id != .u8_value) return;
+    const pop = &ui.dropdown_popup;
+    const target = pop.u8_target orelse {
+        ui.closeDropdown();
+        return;
+    };
+
+    if (!ui.input.mouse_clicked) return;
+
+    const popup_h = dropdownPopupHeight(pop.item_count);
+
+    var i: usize = 0;
+    while (i < pop.item_count) : (i += 1) {
+        const item_y = pop.y + 1 + @as(i32, @intCast(i)) * item_h - pop.scroll;
+        if (item_y + item_h < pop.y or item_y > pop.y + popup_h) continue;
+
+        if (ui.isHovered(pop.x, item_y, pop.w, item_h)) {
+            const new_val: u8 = switch (pop.u8_label_mode) {
+                .table => @intCast(i),
+                else => pop.u8_min +% @as(u8, @intCast(i)),
+            };
+            target.* = @min(new_val, pop.u8_max);
+            ui.closeDropdown();
+            consumeDropdownClick(ui);
+            return;
+        }
+    }
+
+    const over_popup = ui.isHovered(pop.x, pop.y, pop.w, popup_h);
+    const over_anchor = ui.isHovered(pop.anchor_x, pop.anchor_y, pop.anchor_w, pop.anchor_h);
+    if (over_anchor) {
+        ui.closeDropdown();
+        consumeDropdownClick(ui);
+        return;
+    }
+    if (over_popup) {
+        consumeDropdownClick(ui);
+        return;
+    }
+    ui.closeDropdown();
+    consumeDropdownClick(ui);
+}
+
+pub fn drawU8ValueDropdownPopup(r: *Renderer, ui: *EditorUI, label_buf: []u8) void {
+    if (!ui.dropdown_popup.open or ui.dropdown_popup.field_id != .u8_value) return;
+    const pop = &ui.dropdown_popup;
+    const target = pop.u8_target orelse return;
+
+    const popup_h = dropdownPopupHeight(pop.item_count);
+
+    r.fillRect(pop.x + 2, pop.y + 2, pop.w, popup_h, 0x80000000);
+    r.fillRect(pop.x, pop.y, pop.w, popup_h, Colors.panel);
+    r.drawRect(pop.x, pop.y, pop.w, popup_h, Colors.accent);
+
+    var i: usize = 0;
+    while (i < pop.item_count) : (i += 1) {
+        const item_y = pop.y + 1 + @as(i32, @intCast(i)) * item_h - pop.scroll;
+        if (item_y + item_h < pop.y or item_y > pop.y + popup_h) continue;
+
+        const opt_val: u8 = switch (pop.u8_label_mode) {
+            .table => @intCast(i),
+            else => pop.u8_min +% @as(u8, @intCast(i)),
+        };
+        const hovered = ui.isHovered(pop.x, item_y, pop.w, item_h);
+        if (hovered) {
+            r.fillRect(pop.x + 1, item_y, pop.w - 2, item_h, Colors.accent_dark);
+        }
+        const selected = target.* == opt_val;
+        const text_color = if (selected) Colors.accent else Colors.text;
+        const text = formatU8DropdownOption(label_buf, pop.u8_label_mode, opt_val, pop.u8_option_labels);
+        r.drawTextSmall(text, pop.x + 8, item_y + 5, text_color);
+    }
+}
+
+/// Slider with − / + buttons (easier to adjust than dragging at min/max)
+pub fn drawU8StepperSlider(
+    r: *Renderer,
+    ui: *const EditorUI,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    value: *u8,
+    min_val: u8,
+    max_val: u8,
+    label: []const u8,
+    display: []const u8,
+) void {
+    const btn_w: i32 = 22;
+    const gap: i32 = 4;
+    const track_w = w - btn_w * 2 - gap * 2;
+    const track_x = x + btn_w + gap;
+    const plus_x = track_x + track_w + gap;
+
+    r.drawTextSmall(label, x, y - 10, Colors.text_dim);
+
+    if (value.* > min_val and drawButton(r, ui, x, y, btn_w, h, "-", true)) {
+        value.* -= 1;
+    } else {
+        _ = drawButton(r, ui, x, y, btn_w, h, "-", value.* > min_val);
+    }
+    drawSliderWithDisplay(r, ui, track_x, y, track_w, h, value, min_val, max_val, "", display);
+    if (value.* < max_val and drawButton(r, ui, plus_x, y, btn_w, h, "+", true)) {
+        value.* += 1;
+    } else {
+        _ = drawButton(r, ui, plus_x, y, btn_w, h, "+", value.* < max_val);
+    }
+}
+
+pub fn drawI8StepperSlider(
+    r: *Renderer,
+    ui: *const EditorUI,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    value: *i8,
+    min_val: i8,
+    max_val: i8,
+    label: []const u8,
+    display: []const u8,
+) void {
+    const btn_w: i32 = 22;
+    const gap: i32 = 4;
+    const track_w = w - btn_w * 2 - gap * 2;
+    const track_x = x + btn_w + gap;
+    const plus_x = track_x + track_w + gap;
+    const range: i16 = max_val - min_val;
+
+    r.drawTextSmall(label, x, y - 10, Colors.text_dim);
+
+    if (value.* > min_val and drawButton(r, ui, x, y, btn_w, h, "-", true)) {
+        value.* -= 1;
+    } else {
+        _ = drawButton(r, ui, x, y, btn_w, h, "-", value.* > min_val);
+    }
+
+    var uval: u8 = @intCast(@max(0, @as(i16, value.*) - min_val));
+    drawSliderWithDisplay(r, ui, track_x, y, track_w, h, &uval, 0, @intCast(@min(255, range)), "", display);
+    value.* = @intCast(@as(i16, min_val) + uval);
+
+    if (value.* < max_val and drawButton(r, ui, plus_x, y, btn_w, h, "+", true)) {
+        value.* += 1;
+    } else {
+        _ = drawButton(r, ui, plus_x, y, btn_w, h, "+", value.* < max_val);
+    }
+}
+
 /// Handle dropdown popup clicks before panel drawing; consumes mouse_clicked when handled
 pub fn processDropdownPopupInput(ui: *EditorUI, kit: *models.Kit, pad: *models.Pad) void {
     if (!ui.dropdown_popup.open) return;
+    if (ui.dropdown_popup.field_id == .u8_value) {
+        processU8ValueDropdownInput(ui);
+        return;
+    }
     const pop = &ui.dropdown_popup;
 
     switch (pop.field_id) {
@@ -189,6 +388,7 @@ pub fn processDropdownPopupInput(ui: *EditorUI, kit: *models.Kit, pad: *models.P
         .fx1_type => processEnumPopupInputForField(models.FxType, ui, pop, &kit.fx1_type),
         .fx2_switch => processBoolPopupInput(ui, pop, &kit.fx2_switch),
         .fx2_type => processEnumPopupInputForField(models.FxType, ui, pop, &kit.fx2_type),
+        .u8_value => {},
         .none => ui.closeDropdown(),
     }
 }
@@ -245,6 +445,7 @@ fn drawBoolPopup(r: *Renderer, ui: *EditorUI, pop: *types.DropdownPopupState, va
 /// Draw the active option list on top of the UI; call once per frame after panels
 pub fn drawDropdownPopup(r: *Renderer, ui: *EditorUI, kit: *models.Kit, pad: *models.Pad) void {
     if (!ui.dropdown_popup.open) return;
+    if (ui.dropdown_popup.field_id == .u8_value) return;
     const pop = &ui.dropdown_popup;
 
     switch (pop.field_id) {
@@ -264,6 +465,7 @@ pub fn drawDropdownPopup(r: *Renderer, ui: *EditorUI, kit: *models.Kit, pad: *mo
         .fx1_type => drawEnumPopupForField(models.FxType, r, ui, pop, &kit.fx1_type, models.FxType.toString),
         .fx2_switch => drawBoolPopup(r, ui, pop, &kit.fx2_switch),
         .fx2_type => drawEnumPopupForField(models.FxType, r, ui, pop, &kit.fx2_type, models.FxType.toString),
+        .u8_value => {},
         .none => ui.closeDropdown(),
     }
 }
@@ -328,6 +530,28 @@ fn drawSliderInternal(r: *Renderer, ui: *const EditorUI, x: i32, y: i32, w: i32,
         const val_str = std.fmt.bufPrint(&buf, "{d}", .{value.*}) catch "?";
         r.drawTextSmall(val_str, x + w + 8, y + 2, Colors.text);
     }
+}
+
+/// Draw a slider with custom value text to the right of the track
+pub fn drawSliderWithDisplay(r: *Renderer, ui: *const EditorUI, x: i32, y: i32, w: i32, h: i32, value: *u8, min_val: u8, max_val: u8, label: []const u8, display: []const u8) void {
+    r.drawTextSmall(label, x, y - 10, Colors.text_dim);
+    r.drawRoundedRect(x, y, w, h, Colors.slider_bg, true);
+
+    const range: f32 = @floatFromInt(max_val - min_val);
+    const normalized = @as(f32, @floatFromInt(value.* - min_val)) / range;
+    const fill_width: i32 = @intFromFloat(normalized * @as(f32, @floatFromInt(w)));
+
+    if (fill_width > 0) {
+        r.fillRect(x, y, fill_width, h, Colors.slider_fill);
+    }
+
+    if (!ui.isModalOpen() and ui.isHovered(x, y, w, h) and ui.input.mouse_down) {
+        const relative_x: f32 = @floatFromInt(ui.input.mouse_x - x);
+        const new_normalized = std.math.clamp(relative_x / @as(f32, @floatFromInt(w)), 0, 1);
+        value.* = @intFromFloat(new_normalized * range + @as(f32, @floatFromInt(min_val)));
+    }
+
+    r.drawTextSmall(display, x + w + 8, y + 2, Colors.text);
 }
 
 /// Draw a slider with value display

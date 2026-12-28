@@ -23,4 +23,5 @@ test:
 	$(ZIG) build test
 
 clean:
-	rm -rf "$(OUT_DIR)" .zig-cache
+	rm -rf "$(OUT_DIR)"
+	-rm -rf .zig-cache

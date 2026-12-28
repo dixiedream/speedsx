@@ -1134,6 +1134,7 @@ fn draw(app: *App, width: c_int, height: c_int) void {
     const global_content_h = height - content_y - L.status_bar_height - L.file_bar_height - 12;
 
     if (app.editor_ui.main_tab == .global_settings) {
+        ui.processU8ValueDropdownInput(&app.editor_ui);
         ui.drawGlobalSettingsPanel(r, &app.editor_ui, 8, content_y + 4, width - 16, global_content_h, &app.project);
     } else {
         const kit = app.project.currentKit();
@@ -1255,7 +1256,10 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         }
     }
 
-    if (app.editor_ui.main_tab == .kit_editor) {
+    if (app.editor_ui.main_tab == .global_settings) {
+        var global_dropdown_buf: [48]u8 = undefined;
+        ui.drawU8ValueDropdownPopup(r, &app.editor_ui, &global_dropdown_buf);
+    } else if (app.editor_ui.main_tab == .kit_editor) {
         const kit = app.project.currentKit();
         const pad = kit.getPad(app.editor_ui.selected_pad);
         // Value picker popups (pad/kit enum fields)
