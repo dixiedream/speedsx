@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.0
+## v0.4.1
 - *Breaking change*: Project updated to SDL3
 - *Breaking change*: No more bundled release. You should build on your own
 - *Feat*: UI refacing and refactoring
