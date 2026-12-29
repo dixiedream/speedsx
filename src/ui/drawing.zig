@@ -23,9 +23,8 @@ const lerpColor = widgets.lerpColor;
 const lightenColor = widgets.lightenColor;
 
 /// Draw Wave/Sample list panel
-pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *models.Project) void {
+pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i32, project: *models.Project) void {
     const panel_w: i32 = Layout.wave_list_panel_width;
-    const panel_h: i32 = Layout.wave_list_panel_height;
     const header_h: i32 = Layout.list_header_height;
     const item_h: i32 = Layout.list_item_height;
     const list_padding: i32 = Layout.list_padding;
@@ -60,9 +59,10 @@ pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *
     r.setClipRect(x + 2, list_top, panel_w - 4 - scroll_gutter, visible_height);
 
     if (library.count == 0) {
-        r.drawTextSmall("No waves", x + 30, y + panel_h / 2 - 12, Colors.text_dim);
-        r.drawTextSmall("Drop audio", x + 26, y + panel_h / 2 + 2, Colors.text_dim);
-        r.drawTextSmall("files here", x + 30, y + panel_h / 2 + 14, Colors.text_dim);
+        const panel_mid = y + @divFloor(panel_h, 2);
+        r.drawTextSmall("No waves", x + 30, panel_mid - 12, Colors.text_dim);
+        r.drawTextSmall("Drop audio", x + 26, panel_mid + 2, Colors.text_dim);
+        r.drawTextSmall("files here", x + 30, panel_mid + 14, Colors.text_dim);
         r.clearClipRect();
         return;
     }
@@ -113,9 +113,8 @@ pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *
 }
 
 /// Draw Kit list panel
-pub fn drawKitListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *models.Project) void {
+pub fn drawKitListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i32, project: *models.Project) void {
     const panel_w: i32 = Layout.kit_list_panel_width;
-    const panel_h: i32 = Layout.kit_list_panel_height;
     const header_h: i32 = Layout.list_header_height;
     const item_h: i32 = Layout.list_item_height;
     const list_padding: i32 = Layout.list_padding;
@@ -174,12 +173,12 @@ pub fn drawKitListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *m
     r.clearClipRect();
 }
 
-/// Draw action buttons panel (two columns within wave-list column width).
-pub fn drawActionButtons(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *models.Project) types.ActionButtonsResult {
+/// Draw action buttons panel (two columns within `block_w`).
+pub fn drawActionButtons(r: *Renderer, ui: *EditorUI, x: i32, y: i32, block_w: i32, project: *models.Project) types.ActionButtonsResult {
     var result = types.ActionButtonsResult{};
-    const btn_h: i32 = Layout.button_height;
+    const btn_h: i32 = Layout.action_button_height;
     const gap: i32 = Layout.button_gap;
-    const col_w: i32 = @divFloor(Layout.wave_list_panel_width - gap, 2);
+    const col_w: i32 = @divFloor(block_w - gap, 2);
 
     const modal_blocking = ui.isModalOpen();
     const current_pad = project.currentKit().getPad(ui.selected_pad);
@@ -245,7 +244,7 @@ pub fn drawActionButtons(r: *Renderer, ui: *EditorUI, x: i32, y: i32, project: *
     }
     advance_col(x, &btn_x, &btn_y, &col, col_w, btn_h, gap);
 
-    const full_w = Layout.wave_list_panel_width;
+    const full_w = block_w;
     if (drawButton(r, ui, x, btn_y, full_w, btn_h, "Duplicate", !modal_blocking and project.kit_count < models.Project.MAX_KITS)) {
         _ = project.duplicateKit(project.current_kit_index);
     }
@@ -501,7 +500,7 @@ pub fn applySampleBrowserPathInput(ui: *EditorUI) void {
 }
 
 /// Draw kit chain name input field
-fn drawKitChainNameInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i32, h: i32, chain: *models.KitChain) bool {
+pub fn drawKitChainNameInput(r: *Renderer, ui: *EditorUI, x: i32, y: i32, w: i32, h: i32, chain: *models.KitChain) bool {
     const field_id = TextFieldId.kit_chain_name;
     const is_focused = ui.text_input.focused_field == field_id;
     const hovered = ui.isHovered(x, y, w, h);
@@ -759,265 +758,6 @@ pub fn drawWaveEditor(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32,
     return action;
 }
 
-/// Draw Kit Chain editor modal
-pub fn drawKitChainEditor(r: *Renderer, ui: *EditorUI, center_x: i32, center_y: i32, project: *models.Project) types.KitChainAction {
-    const action = types.KitChainAction{};
-
-    const modal_w: i32 = 750;
-    const modal_h: i32 = 500;
-    const x = center_x - @divFloor(modal_w, 2);
-    const y = center_y - @divFloor(modal_h, 2);
-
-    r.fillRect(0, 0, 2000, 2000, 0xB0000000);
-
-    r.drawRoundedRect(x, y, modal_w, modal_h, Colors.panel, true);
-    r.drawRect(x, y, modal_w, modal_h, Colors.accent);
-    r.drawRect(x + 1, y + 1, modal_w - 2, modal_h - 2, Colors.accent);
-
-    r.drawTextLarge("KIT CHAINS", x + 12, y + 10, Colors.text);
-
-    if (drawButton(r, ui, x + modal_w - Layout.modal_close_size - 8, y + 8, Layout.modal_close_size, Layout.modal_close_size, "X", true)) {
-        ui.show_kit_chain = false;
-    }
-
-    const library = &project.kit_chain_library;
-    const content_y = y + 42;
-
-    // === LEFT PANEL: Chain List ===
-    const chain_list_x = x + 12;
-    const chain_list_w: i32 = 160;
-    const chain_list_h: i32 = 350;
-
-    r.drawTextSmall("Chains", chain_list_x, content_y, Colors.text);
-
-    const chain_list_y = content_y + 16;
-    r.fillRect(chain_list_x, chain_list_y, chain_list_w, chain_list_h, Colors.slider_bg);
-    r.drawRect(chain_list_x, chain_list_y, chain_list_w, chain_list_h, Colors.border);
-
-    const item_h: i32 = 20;
-
-    if (library.count == 0) {
-        r.drawTextSmall("No chains", chain_list_x + 30, chain_list_y + @divFloor(chain_list_h - r.lineHeightSmall(), 2), Colors.text_dim);
-    } else {
-        var i: u8 = 0;
-        while (i < library.count) : (i += 1) {
-            const citem_y = chain_list_y + 2 + @as(i32, i) * item_h;
-            if (citem_y + item_h > chain_list_y + chain_list_h - 2) break;
-
-            const chain = &library.chains[i];
-            const is_selected = ui.selected_chain == i;
-            const item_hovered = ui.isHovered(chain_list_x + 2, citem_y, chain_list_w - 4, item_h);
-
-            if (is_selected) {
-                r.fillRect(chain_list_x + 2, citem_y, chain_list_w - 4, item_h, Colors.accent_dark);
-            } else if (item_hovered) {
-                r.fillRect(chain_list_x + 2, citem_y, chain_list_w - 4, item_h, Colors.panel_light);
-            }
-
-            var num_buf: [8]u8 = undefined;
-            const num_str = std.fmt.bufPrint(&num_buf, "{d}.", .{i + 1}) catch "?";
-            r.drawTextSmall(num_str, chain_list_x + 6, citem_y + 5, Colors.text_dim);
-
-            const chain_name = chain.getName();
-            const display_len = @min(chain_name.len, 14);
-            const name_raw = if (chain_name.len > 0) chain_name[0..display_len] else "Unnamed";
-            const name_to_show = r.truncateTextToWidth(name_raw, chain_list_w - 56);
-            r.drawTextSmall(name_to_show, chain_list_x + 24, citem_y + 5, Colors.text);
-
-            var step_buf: [8]u8 = undefined;
-            const step_str = std.fmt.bufPrint(&step_buf, "({d})", .{chain.step_count}) catch "";
-            r.drawTextSmall(step_str, chain_list_x + chain_list_w - 28, citem_y + 5, Colors.text_dim);
-
-            if (item_hovered and ui.isClicked(chain_list_x + 2, citem_y, chain_list_w - 4, item_h)) {
-                ui.selected_chain = i;
-                ui.selected_chain_step = 0;
-            }
-        }
-    }
-
-    // Chain list buttons
-    const chain_btn_y = chain_list_y + chain_list_h + 8;
-    const chain_btn_w: i32 = 52;
-    const btn_h: i32 = Layout.button_height;
-
-    if (drawButton(r, ui, chain_list_x, chain_btn_y, chain_btn_w, btn_h, "New", library.count < models.KitChainLibrary.MAX_CHAINS)) {
-        if (library.addChain()) |_| {
-            ui.selected_chain = library.count - 1;
-        }
-    }
-
-    if (drawButton(r, ui, chain_list_x + chain_btn_w + 4, chain_btn_y, chain_btn_w, btn_h, "Delete", library.count > 0)) {
-        if (library.deleteChain(ui.selected_chain)) {
-            if (ui.selected_chain >= library.count and library.count > 0) {
-                ui.selected_chain = library.count - 1;
-            }
-        }
-    }
-
-    if (drawButton(r, ui, chain_list_x + (chain_btn_w + 4) * 2, chain_btn_y, chain_btn_w, btn_h, "Copy", library.count > 0 and library.count < models.KitChainLibrary.MAX_CHAINS)) {
-        _ = library.duplicateChain(ui.selected_chain);
-    }
-
-    // === CENTER PANEL: Chain Steps ===
-    const steps_x = chain_list_x + chain_list_w + 12;
-    const steps_w: i32 = 240;
-    const steps_h: i32 = 350;
-
-    r.drawTextSmall("Chain Steps", steps_x, content_y, Colors.text);
-
-    const steps_list_y = content_y + 16;
-    r.fillRect(steps_x, steps_list_y, steps_w, steps_h, Colors.slider_bg);
-    r.drawRect(steps_x, steps_list_y, steps_w, steps_h, Colors.border);
-
-    if (library.count > 0 and ui.selected_chain < library.count) {
-        const chain = &library.chains[ui.selected_chain];
-
-        // Draw editable chain name at top of steps panel
-        const name_input_w: i32 = steps_w - 8;
-        const name_input_h: i32 = 20;
-        _ = drawKitChainNameInput(r, ui, steps_x + 4, steps_list_y + 2, name_input_w, name_input_h, chain);
-
-        const step_item_h: i32 = 20;
-        const step_start_y = steps_list_y + 20;
-
-        if (chain.step_count == 0) {
-            r.drawTextSmall("No steps yet", steps_x + 70, steps_list_y + @divFloor(steps_h - r.lineHeightSmall(), 2), Colors.text_dim);
-            r.drawTextSmall("Click a kit to add ->", steps_x + 50, steps_list_y + steps_h / 2 + 10, Colors.text_dim);
-        } else {
-            var s: u8 = 0;
-            while (s < chain.step_count) : (s += 1) {
-                const s_y = step_start_y + @as(i32, s) * step_item_h;
-                if (s_y + step_item_h > steps_list_y + steps_h - 2) break;
-
-                const is_step_selected = ui.selected_chain_step == s;
-                const step_hovered = ui.isHovered(steps_x + 2, s_y, steps_w - 4, step_item_h);
-
-                if (is_step_selected) {
-                    r.fillRect(steps_x + 2, s_y, steps_w - 4, step_item_h, Colors.accent_dark);
-                } else if (step_hovered) {
-                    r.fillRect(steps_x + 2, s_y, steps_w - 4, step_item_h, Colors.panel_light);
-                }
-
-                var snum_buf: [8]u8 = undefined;
-                const snum_str = std.fmt.bufPrint(&snum_buf, "{d}.", .{s + 1}) catch "?";
-                r.drawTextSmall(snum_str, steps_x + 6, s_y + 5, Colors.text_dim);
-
-                if (chain.getStep(s)) |kit_idx| {
-                    if (kit_idx < project.kit_count) {
-                        const kit = &project.kits[kit_idx];
-                        const kit_name = kit.getName();
-                        const kit_display = @min(kit_name.len, 20);
-                        r.drawTextSmall(kit_name[0..kit_display], steps_x + 28, s_y + 5, Colors.text);
-
-                        var knum_buf: [16]u8 = undefined;
-                        const knum_str = std.fmt.bufPrint(&knum_buf, "(Kit {d})", .{kit_idx + 1}) catch "";
-                        r.drawTextSmall(knum_str, steps_x + steps_w - 55, s_y + 5, Colors.text_dim);
-                    } else {
-                        r.drawTextSmall("<Invalid>", steps_x + 28, s_y + 5, 0xFFE04040);
-                    }
-                }
-
-                if (step_hovered and ui.isClicked(steps_x + 2, s_y, steps_w - 4, step_item_h)) {
-                    ui.selected_chain_step = s;
-                }
-            }
-        }
-
-        // Step manipulation buttons
-        const step_btn_y = steps_list_y + steps_h + 8;
-        const step_btn_w: i32 = 56;
-        var step_btn_x = steps_x;
-
-        if (drawButton(r, ui, step_btn_x, step_btn_y, step_btn_w, btn_h, "Remove", chain.step_count > 0)) {
-            _ = chain.removeStep(ui.selected_chain_step);
-            if (ui.selected_chain_step >= chain.step_count and chain.step_count > 0) {
-                ui.selected_chain_step = chain.step_count - 1;
-            }
-        }
-        step_btn_x += step_btn_w + 4;
-
-        if (drawButton(r, ui, step_btn_x, step_btn_y, 36, btn_h, "Up", ui.selected_chain_step > 0)) {
-            if (chain.moveStepUp(ui.selected_chain_step)) {
-                ui.selected_chain_step -= 1;
-            }
-        }
-        step_btn_x += 40;
-
-        if (drawButton(r, ui, step_btn_x, step_btn_y, 36, btn_h, "Dn", ui.selected_chain_step < chain.step_count -| 1)) {
-            if (chain.moveStepDown(ui.selected_chain_step)) {
-                ui.selected_chain_step += 1;
-            }
-        }
-        step_btn_x += 40;
-
-        if (drawButton(r, ui, step_btn_x, step_btn_y, step_btn_w, btn_h, "Clear", chain.step_count > 0)) {
-            chain.clear();
-            ui.selected_chain_step = 0;
-        }
-    } else {
-        r.drawTextSmall("Select a chain", steps_x + 70, steps_list_y + @divFloor(steps_h - r.lineHeightSmall(), 2), Colors.text_dim);
-    }
-
-    // === RIGHT PANEL: Available Kits ===
-    const kits_x = steps_x + steps_w + 12;
-    const kits_w: i32 = modal_w - kits_x + x - 12;
-    const kits_h: i32 = 350;
-
-    const kits_title = "Available Kits (click to add)";
-    r.drawTextSmall(r.truncateTextToWidth(kits_title, kits_w), kits_x, content_y, Colors.text);
-
-    const kits_list_y = content_y + 16;
-    r.fillRect(kits_x, kits_list_y, kits_w, kits_h, Colors.slider_bg);
-    r.drawRect(kits_x, kits_list_y, kits_w, kits_h, Colors.border);
-
-    const kit_item_h: i32 = Layout.list_item_height;
-
-    if (project.kit_count == 0) {
-        r.drawTextSmall("No kits", kits_x + 50, kits_list_y + @divFloor(kits_h - r.lineHeightSmall(), 2), Colors.text_dim);
-    } else {
-        var k: u8 = 0;
-        while (k < project.kit_count) : (k += 1) {
-            const k_y = kits_list_y + 2 + @as(i32, k) * kit_item_h;
-            if (k_y + kit_item_h > kits_list_y + kits_h - 2) break;
-
-            const kit = &project.kits[k];
-            const kit_hovered = ui.isHovered(kits_x + 2, k_y, kits_w - 4, kit_item_h);
-
-            if (kit_hovered) {
-                r.fillRect(kits_x + 2, k_y, kits_w - 4, kit_item_h, Colors.button_green);
-            }
-
-            // Kit number
-            var knum_buf: [8]u8 = undefined;
-            const knum_str = std.fmt.bufPrint(&knum_buf, "{d}.", .{k + 1}) catch "?";
-            r.drawTextSmall(knum_str, kits_x + 6, k_y + 4, Colors.text_dim);
-
-            // Kit name
-            const kit_name = kit.getName();
-            const kit_display = @min(kit_name.len, 18);
-            const kit_name_show = r.truncateTextToWidth(kit_name[0..kit_display], kits_w - 40);
-            r.drawTextSmall(kit_name_show, kits_x + 26, k_y + 4, Colors.text);
-
-            // Handle click to add kit to chain
-            if (library.count > 0 and ui.selected_chain < library.count) {
-                const chain = &library.chains[ui.selected_chain];
-                if (kit_hovered and ui.isClicked(kits_x + 2, k_y, kits_w - 4, kit_item_h)) {
-                    if (chain.step_count < models.KitChain.MAX_STEPS) {
-                        _ = chain.addStep(k);
-                    }
-                }
-            }
-        }
-    }
-
-    const btn_row_y = content_y + 16 + kits_h + 8;
-    const footer_y = btn_row_y + Layout.button_height + 12;
-    const help_line = "Click a kit on the right to add it to the chain";
-    r.drawTextSmall(r.truncateTextToWidth(help_line, modal_w - 24), x + 12, footer_y, Colors.text_dim);
-
-    return action;
-}
-
 /// Draw context menu for pads
 pub fn drawPadContextMenu(r: *Renderer, ui: *EditorUI, kit: *models.Kit) bool {
     if (!ui.context_menu.open or ui.context_menu.menu_type != .pad) return false;
@@ -1242,8 +982,8 @@ pub fn drawStartupScreen(r: *Renderer, ui: *EditorUI, width: i32, height: i32) t
 
     const pad: i32 = 24;
     const line_step: i32 = Layout.font_line_small + 8;
-    const dialog_w: i32 = 580;
-    const dialog_h: i32 = 430;
+    const dialog_w: i32 = 600;
+    const dialog_h: i32 = 460;
     const x = @divFloor(width - dialog_w, 2);
     const y = @divFloor(height - dialog_h, 2);
     const inner_x = x + pad;
@@ -1263,10 +1003,10 @@ pub fn drawStartupScreen(r: *Renderer, ui: *EditorUI, width: i32, height: i32) t
     cy += Layout.font_line_normal + 16;
 
     const path_prompt = "Enter the path to your SPD-SX configuration folder:";
-    r.drawTextSmall(r.truncateTextToWidth(path_prompt, inner_w), inner_x, cy, Colors.text);
-    cy += line_step;
+    const prompt_lines = r.drawTextSmallWrapped(path_prompt, inner_x, cy, inner_w, line_step, 2, Colors.text);
+    cy += @as(i32, @intCast(prompt_lines)) * line_step;
     const path_example = "Example: /Volumes/SPD-SX_/Roland";
-    r.drawTextSmall(r.truncateTextToWidth(path_example, inner_w), inner_x, cy, Colors.text_dim);
+    r.drawTextSmall(path_example, inner_x, cy, Colors.text_dim);
     cy += line_step + 4;
 
     const input_h: i32 = Layout.control_height + 8;
@@ -1298,13 +1038,14 @@ pub fn drawStartupScreen(r: *Renderer, ui: *EditorUI, width: i32, height: i32) t
     cy += btn_h + 18;
 
     const tip1 = "Tip: Connect your SPD-SX via USB; it appears as a drive.";
-    r.drawTextSmall(r.truncateTextToWidth(tip1, inner_w), inner_x, cy, Colors.text_dim);
-    cy += line_step;
+    const tip1_lines = r.drawTextSmallWrapped(tip1, inner_x, cy, inner_w, line_step, 3, Colors.text_dim);
+    cy += @as(i32, @intCast(tip1_lines)) * line_step;
     const tip2 = "Configuration is usually in the Roland folder.";
-    r.drawTextSmall(r.truncateTextToWidth(tip2, inner_w), inner_x, cy, Colors.text_dim);
-    cy += line_step;
+    const tip2_lines = r.drawTextSmallWrapped(tip2, inner_x, cy, inner_w, line_step, 2, Colors.text_dim);
+    cy += @as(i32, @intCast(tip2_lines)) * line_step;
     const tip3 = "Drag and drop a folder here to set the path.";
-    r.drawTextSmall(r.truncateTextToWidth(tip3, inner_w), inner_x, cy, Colors.accent_dark);
+    const tip3_lines = r.drawTextSmallWrapped(tip3, inner_x, cy, inner_w, line_step, 2, Colors.accent_dark);
+    cy += @as(i32, @intCast(tip3_lines)) * line_step;
 
     const footer = "Enter to Open, Escape for New Project";
     const footer_w = r.measureTextSmall(footer);

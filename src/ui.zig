@@ -306,7 +306,10 @@ pub fn drawToolbar(r: *Renderer, ui: *EditorUI, y: i32, width: i32) void {
     tab_x += global_w + tab_gap;
 
     if (drawButton(r, ui, tab_x, tab_y, chains_w, tab_h, "Chains", true)) {
-        ui.show_kit_chain = !ui.show_kit_chain;
+        ui.main_tab = .kit_chains;
+    }
+    if (ui.main_tab == .kit_chains) {
+        r.fillRect(tab_x, tab_y + tab_h - 2, chains_w, 2, Colors.accent);
     }
 }
 
@@ -811,7 +814,7 @@ pub const drawFileBar = drawing.drawFileBar;
 pub const drawSampleBrowser = drawing.drawSampleBrowser;
 pub const applySampleBrowserPathInput = drawing.applySampleBrowserPathInput;
 pub const drawGlobalSettingsPanel = @import("ui/global_settings_panel.zig").drawGlobalSettingsPanel;
-pub const drawKitChainEditor = drawing.drawKitChainEditor;
+pub const drawKitChainsPanel = @import("ui/kit_chains_panel.zig").drawKitChainsPanel;
 pub const applyKitChainNameInput = drawing.applyKitChainNameInput;
 pub const drawPadContextMenu = drawing.drawPadContextMenu;
 pub const drawWaveContextMenu = drawing.drawWaveContextMenu;

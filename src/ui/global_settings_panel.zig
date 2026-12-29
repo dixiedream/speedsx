@@ -351,8 +351,8 @@ pub fn drawGlobalSettingsPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, widt
     const content_x = x + 12;
     const content_y = tabs_y + Layout.control_height + Layout.global_settings_tab_content_gap;
     const content_w = width - 24;
-    const content_h = height - (content_y - y) - Layout.global_settings_padding;
     const inner_pad: i32 = 8;
+    const content_h = (y + height) - content_y - inner_pad - Layout.global_viewport_bottom_reserve;
 
     ui.scroll.global_settings_bounds = .{ .x = content_x, .y = content_y, .w = content_w, .h = content_h };
 

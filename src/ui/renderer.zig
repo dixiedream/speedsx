@@ -160,6 +160,43 @@ pub const Renderer = struct {
         return text;
     }
 
+    /// Draw word-wrapped small text; returns number of lines drawn (at most `max_lines`).
+    pub fn drawTextSmallWrapped(self: *Renderer, text: []const u8, x: i32, y: i32, max_w: i32, line_step: i32, max_lines: usize, col: u32) usize {
+        if (text.len == 0 or max_w <= 0 or max_lines == 0) return 0;
+        var line_start: usize = 0;
+        var lines_drawn: usize = 0;
+        var draw_y = y;
+        while (line_start < text.len and lines_drawn < max_lines) {
+            var end = line_start;
+            var last_space: ?usize = null;
+            while (end < text.len) {
+                if (text[end] == ' ') last_space = end;
+                if (self.measureTextSmall(text[line_start .. end + 1]) > max_w) {
+                    if (last_space) |sp| {
+                        if (sp > line_start) {
+                            end = sp;
+                            break;
+                        }
+                    }
+                    if (end == line_start) end += 1;
+                    break;
+                }
+                end += 1;
+            }
+            if (end > text.len) end = text.len;
+            const trimmed = std.mem.trim(u8, text[line_start..end], " ");
+            if (trimmed.len > 0) {
+                const line = self.truncateTextToWidth(trimmed, max_w);
+                self.drawTextSmall(line, x, draw_y, col);
+                lines_drawn += 1;
+                draw_y += line_step;
+            }
+            line_start = end;
+            while (line_start < text.len and text[line_start] == ' ') line_start += 1;
+        }
+        return lines_drawn;
+    }
+
     /// Draw small text clipped and centered within a rectangle (e.g. buttons).
     pub fn drawTextSmallInBox(self: *Renderer, text: []const u8, x: i32, y: i32, w: i32, h: i32, col: u32) void {
         if (w <= 0 or h <= 0) return;

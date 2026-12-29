@@ -12,7 +12,7 @@ pub const Layout = struct {
 
     /// Matches bitmap font tiers in [`renderer.zig`](renderer.zig).
     pub const font_char_height: i32 = 6;
-    pub const font_scale_small: i32 = 2;
+    pub const font_scale_small: i32 = 1;
     pub const font_line_small: i32 = font_char_height * font_scale_small;
     pub const font_scale_normal: i32 = 2;
     pub const font_scale_large: i32 = 3;
@@ -59,10 +59,27 @@ pub const Layout = struct {
     pub const wave_list_width: i32 = 140;
     pub const kit_list_width: i32 = 150;
     pub const right_panel_gap: i32 = 34; // Gap between grid and right panels
+    pub const right_margin: i32 = 8;
+    pub const wave_kit_column_gap: i32 = 6;
 
     // Buttons
     pub const button_height: i32 = control_height;
+    pub const action_button_height: i32 = control_height + 6;
     pub const button_gap: i32 = 4;
+
+    /// Vertical space reserved above the status bar for main tab content.
+    pub const main_view_bottom_inset: i32 = 16;
+    pub const global_viewport_bottom_reserve: i32 = 4;
+
+    pub fn mainViewHeight(window_height: i32) i32 {
+        return window_height - content_y - status_bar_height - file_bar_height - main_view_bottom_inset;
+    }
+
+    /// Vertical space used by the kit editor action button grid.
+    pub fn kitActionButtonsBlockHeight() i32 {
+        const rows: i32 = 6;
+        return rows * (action_button_height + button_gap) + row_gap;
+    }
 
     // List items
     pub const list_item_height: i32 = font_line_small + 8;
@@ -216,6 +233,7 @@ pub const DragDropState = struct {
 pub const EditorMainTab = enum {
     kit_editor,
     global_settings,
+    kit_chains,
 };
 
 /// Global settings sub-tab (SPD-SX menu groups)
@@ -253,17 +271,25 @@ pub const GlobalSettingsCategory = enum {
 pub const ScrollState = struct {
     wave_list_scroll: i32 = 0,
     kit_list_scroll: i32 = 0,
-    kit_chain_scroll: i32 = 0,
+    kit_chains_chain_scroll: i32 = 0,
+    kit_chains_steps_scroll: i32 = 0,
+    kit_chains_kits_scroll: i32 = 0,
     left_panel_scroll: i32 = 0,
     global_settings_scroll: i32 = 0,
     wave_list_bounds: ScrollBounds = .{},
     kit_list_bounds: ScrollBounds = .{},
     left_panel_bounds: ScrollBounds = .{},
     global_settings_bounds: ScrollBounds = .{},
+    kit_chains_chain_bounds: ScrollBounds = .{},
+    kit_chains_steps_bounds: ScrollBounds = .{},
+    kit_chains_kits_bounds: ScrollBounds = .{},
     wave_list_max_scroll: i32 = 0,
     kit_list_max_scroll: i32 = 0,
     left_panel_max_scroll: i32 = 0,
     global_settings_max_scroll: i32 = 0,
+    kit_chains_chain_max_scroll: i32 = 0,
+    kit_chains_steps_max_scroll: i32 = 0,
+    kit_chains_kits_max_scroll: i32 = 0,
 };
 
 /// Scroll bounds rectangle

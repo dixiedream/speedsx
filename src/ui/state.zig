@@ -47,7 +47,6 @@ pub const EditorUI = struct {
     // Panel visibility
     show_kit_browser: bool = true,
     show_sample_browser: bool = false,
-    show_kit_chain: bool = false,
     show_wave_list: bool = true,
     show_kit_list: bool = true,
     show_wave_editor: bool = false,
@@ -479,6 +478,24 @@ pub const EditorUI = struct {
             self.scroll.global_settings_scroll = std.math.clamp(self.scroll.global_settings_scroll, 0, self.scroll.global_settings_max_scroll);
             return;
         }
+
+        if (self.main_tab == .kit_chains) {
+            if (self.isInBounds(self.scroll.kit_chains_chain_bounds)) {
+                self.scroll.kit_chains_chain_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_chain_scroll = std.math.clamp(self.scroll.kit_chains_chain_scroll, 0, self.scroll.kit_chains_chain_max_scroll);
+                return;
+            }
+            if (self.isInBounds(self.scroll.kit_chains_steps_bounds)) {
+                self.scroll.kit_chains_steps_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_steps_scroll = std.math.clamp(self.scroll.kit_chains_steps_scroll, 0, self.scroll.kit_chains_steps_max_scroll);
+                return;
+            }
+            if (self.isInBounds(self.scroll.kit_chains_kits_bounds)) {
+                self.scroll.kit_chains_kits_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_kits_scroll = std.math.clamp(self.scroll.kit_chains_kits_scroll, 0, self.scroll.kit_chains_kits_max_scroll);
+                return;
+            }
+        }
     }
 
     /// Check if mouse is within given bounds
@@ -673,7 +690,7 @@ pub const EditorUI = struct {
 
     /// Check if any modal is blocking input
     pub fn isModalOpen(self: *const EditorUI) bool {
-        return self.show_sample_browser or self.show_kit_chain or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
+        return self.show_sample_browser or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
     }
 
     /// Set sample browser path
