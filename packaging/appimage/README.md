@@ -16,14 +16,14 @@ On **Ubuntu 26.04+** (or matching CI), native architecture only:
 
 ```bash
 sudo apt install libsdl3-dev pkg-config patchelf libfuse2 curl zig
-make appimage VERSION=0.4.2
-./zig-out/speedsx-0.4.2-$(uname -m).AppImage --appimage-extract-and-run --version
+make appimage VERSION=X.X.X
+./zig-out/speedsx-X.X.X-$(uname -m).AppImage --appimage-extract-and-run --version
 ```
 
 Or run the script directly:
 
 ```bash
-./packaging/appimage/build-appimage.sh 0.4.2
+./packaging/appimage/build-appimage.sh X.X.X
 ```
 
 CI workflow: [`.github/workflows/release-appimage.yml`](../../.github/workflows/release-appimage.yml).

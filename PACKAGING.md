@@ -14,7 +14,7 @@ make install PREFIX=/usr/local
 DESTDIR=/tmp/stage make install PREFIX=/usr   # packagers
 make test
 make smoke            # speedsx --version (dummy video on Linux)
-make appimage VERSION=0.4.2   # Linux only; see packaging/appimage/
+make appimage VERSION=X.X.X   # Linux only; see packaging/appimage/
 ```
 
 Windows: use `zig build` directly — see the README.

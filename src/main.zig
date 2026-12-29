@@ -72,7 +72,7 @@ const App = struct {
     }
 };
 
-const version = "0.4.1";
+const version = "0.5.0";
 
 fn printHelp() void {
     std.debug.print(
