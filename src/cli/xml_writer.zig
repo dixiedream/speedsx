@@ -19,9 +19,14 @@ pub const WriteError = error{
 pub const XmlWriter = struct {
     out: *std.Io.Writer,
     indent_level: usize = 0,
+    eol: []const u8 = "\r\n",
 
     pub fn init(out: *std.Io.Writer) XmlWriter {
         return .{ .out = out };
+    }
+
+    pub fn withEol(out: *std.Io.Writer, eol: []const u8) XmlWriter {
+        return .{ .out = out, .eol = eol };
     }
 
     pub fn flush(self: *XmlWriter) WriteError!void {
@@ -43,7 +48,8 @@ pub const XmlWriter = struct {
         try self.writeIndent();
         try self.writeBytes("<");
         try self.writeBytes(name);
-        try self.writeBytes(">\r\n");
+        try self.writeBytes(">");
+        try self.writeBytes(self.eol);
         self.indent_level += 1;
     }
 
@@ -52,7 +58,8 @@ pub const XmlWriter = struct {
         try self.writeIndent();
         try self.writeBytes("</");
         try self.writeBytes(name);
-        try self.writeBytes(">\r\n");
+        try self.writeBytes(">");
+        try self.writeBytes(self.eol);
     }
 
     pub fn writeElement(self: *XmlWriter, name: []const u8, value: []const u8) !void {
@@ -63,7 +70,8 @@ pub const XmlWriter = struct {
         try self.writeBytes(value);
         try self.writeBytes("</");
         try self.writeBytes(name);
-        try self.writeBytes(">\r\n");
+        try self.writeBytes(">");
+        try self.writeBytes(self.eol);
     }
 
     pub fn writeIntElement(self: *XmlWriter, name: []const u8, value: anytype) !void {
@@ -391,9 +399,13 @@ fn writeSysPrm(writer: *XmlWriter, sys: *const SysPrm) !void {
     try writer.closeTag("SysPrm");
 }
 
-fn writeMePrmBlock(writer: *XmlWriter, prefix: []const u8, prms: *const [sysparam.FX_BLOCK_PRM_COUNT]u8) !void {
-    var i: usize = 0;
-    while (i < sysparam.FX_BLOCK_PRM_COUNT) : (i += 1) {
+/// SPD-SX sysparam.spd writes FltrPrm5 before FltrPrm4 (device XML order).
+const fltr_prm_write_order: [sysparam.FX_BLOCK_PRM_COUNT]u8 = .{ 0, 1, 2, 3, 5, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
+
+const sequential_prm_order: [sysparam.FX_BLOCK_PRM_COUNT]u8 = .{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
+
+fn writeMePrmBlock(writer: *XmlWriter, prefix: []const u8, prms: *const [sysparam.FX_BLOCK_PRM_COUNT]u8, index_order: []const u8) !void {
+    for (index_order) |i| {
         var name_buf: [16]u8 = undefined;
         const tag = try std.fmt.bufPrint(&name_buf, "{s}{d}", .{ prefix, i });
         try writer.writeIntElement(tag, prms[i]);
@@ -410,38 +422,83 @@ fn writeMasterEffectPrm(writer: *XmlWriter, me: *const MasterEffectPrm) !void {
     try writer.writeIntElement("DlyPreset", me.dly_preset);
     try writer.writeIntElement("SLoopPreset", me.sloop_preset);
     try writer.writeIntElement("FltrType", me.fltr_type);
-    try writeMePrmBlock(writer, "FltrPrm", &me.fltr_prm);
+    try writeMePrmBlock(writer, "FltrPrm", &me.fltr_prm, &fltr_prm_write_order);
     try writer.writeIntElement("DrType", me.dr_type);
-    try writeMePrmBlock(writer, "DrPrm", &me.dr_prm);
+    try writeMePrmBlock(writer, "DrPrm", &me.dr_prm, &sequential_prm_order);
     try writer.writeIntElement("SpType", me.sp_type);
-    try writeMePrmBlock(writer, "SpPrm", &me.sp_prm);
+    try writeMePrmBlock(writer, "SpPrm", &me.sp_prm, &sequential_prm_order);
     try writer.writeIntElement("FxType", me.fx_type);
-    try writeMePrmBlock(writer, "FxPrm", &me.fx_prm);
+    try writeMePrmBlock(writer, "FxPrm", &me.fx_prm, &sequential_prm_order);
     try writer.closeTag("MEfctPrm");
 }
 
-fn formatSetupPrmSection(allocator: Allocator, setup: *const SetupPrm) ![]u8 {
+/// Match line endings in an existing SPD-SX XML file when merging; default CRLF for new files.
+fn detectLineEnding(data: []const u8) []const u8 {
+    if (std.mem.indexOf(u8, data, "\r\n") != null) return "\r\n";
+    return "\n";
+}
+
+fn formatSetupPrmSection(allocator: Allocator, setup: *const SetupPrm, eol: []const u8) ![]u8 {
     var buf = std.Io.Writer.Allocating.init(allocator);
     defer buf.deinit();
-    var writer = XmlWriter.init(&buf.writer);
+    var writer = XmlWriter.withEol(&buf.writer, eol);
     try writeSetupPrm(&writer, setup);
     return buf.toOwnedSlice();
 }
 
-fn formatSysPrmSection(allocator: Allocator, sys: *const SysPrm) ![]u8 {
+fn formatSysPrmSection(allocator: Allocator, sys: *const SysPrm, eol: []const u8) ![]u8 {
     var buf = std.Io.Writer.Allocating.init(allocator);
     defer buf.deinit();
-    var writer = XmlWriter.init(&buf.writer);
+    var writer = XmlWriter.withEol(&buf.writer, eol);
     try writeSysPrm(&writer, sys);
     return buf.toOwnedSlice();
 }
 
-fn formatMasterEffectSection(allocator: Allocator, me: *const MasterEffectPrm) ![]u8 {
+fn formatMasterEffectSection(allocator: Allocator, me: *const MasterEffectPrm, eol: []const u8) ![]u8 {
     var buf = std.Io.Writer.Allocating.init(allocator);
     defer buf.deinit();
-    var writer = XmlWriter.init(&buf.writer);
+    var writer = XmlWriter.withEol(&buf.writer, eol);
     try writeMasterEffectPrm(&writer, me);
     return buf.toOwnedSlice();
+}
+
+fn trailingWhitespaceSuffix(slice: []const u8) []const u8 {
+    var i = slice.len;
+    while (i > 0) {
+        const c = slice[i - 1];
+        if (c == '\n' or c == '\r' or c == ' ' or c == '\t') {
+            i -= 1;
+            continue;
+        }
+        break;
+    }
+    return slice[i..];
+}
+
+fn trimTrailingWhitespace(slice: []const u8) []const u8 {
+    var i = slice.len;
+    while (i > 0) {
+        const c = slice[i - 1];
+        if (c == '\n' or c == '\r' or c == ' ' or c == '\t') {
+            i -= 1;
+            continue;
+        }
+        break;
+    }
+    return slice[0..i];
+}
+
+fn restoreTrailingWhitespace(allocator: Allocator, content: []const u8, desired_suffix: []const u8) ![]u8 {
+    const body = trimTrailingWhitespace(content);
+    if (desired_suffix.len == 0) return try allocator.dupe(u8, body);
+    return try std.mem.concat(allocator, u8, &.{ body, desired_suffix });
+}
+
+/// Drop one line break after a replaced section close tag (new section already ends with EOL).
+fn skipOneLeadingLineBreak(slice: []const u8) []const u8 {
+    if (slice.len >= 2 and slice[0] == '\r' and slice[1] == '\n') return slice[2..];
+    if (slice.len >= 1 and slice[0] == '\n') return slice[1..];
+    return slice;
 }
 
 /// Replace a top-level XML section by open/close tag names, or append if missing.
@@ -456,8 +513,9 @@ pub fn replaceTopLevelSection(allocator: Allocator, existing: []const u8, open_t
         return try allocator.dupe(u8, new_section);
     };
     const end = start + close_rel + close_tag.len;
+    const after = skipOneLeadingLineBreak(existing[end..]);
 
-    const merged = try std.mem.concat(allocator, u8, &.{ existing[0..start], new_section, existing[end..] });
+    const merged = try std.mem.concat(allocator, u8, &.{ existing[0..start], new_section, after });
     return merged;
 }
 
@@ -514,11 +572,11 @@ fn writeKitChainPrm(writer: *XmlWriter, chains: []const KitChain) !void {
 }
 
 /// Format KitChainPrm XML into an allocated buffer.
-pub fn formatKitChainPrm(allocator: Allocator, chains: []const KitChain) ![]u8 {
+pub fn formatKitChainPrm(allocator: Allocator, chains: []const KitChain, eol: []const u8) ![]u8 {
     var allocating = std.Io.Writer.Allocating.init(allocator);
     defer allocating.deinit();
 
-    var writer = XmlWriter.init(&allocating.writer);
+    var writer = XmlWriter.withEol(&allocating.writer, eol);
     try writeKitChainPrm(&writer, chains);
     return allocating.toOwnedSlice();
 }
@@ -546,29 +604,33 @@ pub fn writeSysparamFile(
     chains: []const KitChain,
     file_path: []const u8,
 ) !void {
-    const chain_section = try formatKitChainPrm(allocator, chains);
-    defer allocator.free(chain_section);
-
     var data = xml.readFileContents(allocator, io, file_path, 1024 * 1024) catch |err| switch (err) {
         error.FileNotFound => try allocator.alloc(u8, 0),
         else => return err,
     };
-    defer allocator.free(data);
+
+    const orig_trail = try allocator.dupe(u8, trailingWhitespaceSuffix(data));
+    defer allocator.free(orig_trail);
+
+    const eol = detectLineEnding(data);
+
+    const chain_section = try formatKitChainPrm(allocator, chains, eol);
+    defer allocator.free(chain_section);
 
     if (global) |g| {
-        const setup_section = try formatSetupPrmSection(allocator, &g.setup);
+        const setup_section = try formatSetupPrmSection(allocator, &g.setup, eol);
         defer allocator.free(setup_section);
         const next = try replaceTopLevelSection(allocator, data, "<SetupPrm>", "</SetupPrm>", setup_section);
         allocator.free(data);
         data = next;
 
-        const sys_section = try formatSysPrmSection(allocator, &g.sys);
+        const sys_section = try formatSysPrmSection(allocator, &g.sys, eol);
         defer allocator.free(sys_section);
         const next2 = try replaceTopLevelSection(allocator, data, "<SysPrm>", "</SysPrm>", sys_section);
         allocator.free(data);
         data = next2;
 
-        const mefct_section = try formatMasterEffectSection(allocator, &g.master_effect);
+        const mefct_section = try formatMasterEffectSection(allocator, &g.master_effect, eol);
         defer allocator.free(mefct_section);
         const next3 = try replaceTopLevelSection(allocator, data, "<MEfctPrm>", "</MEfctPrm>", mefct_section);
         allocator.free(data);
@@ -576,9 +638,13 @@ pub fn writeSysparamFile(
     }
 
     const merged = try replaceKitChainPrmSection(allocator, data, chain_section);
-    defer allocator.free(merged);
+    allocator.free(data);
 
-    try writeFileContents(io, file_path, merged);
+    const final = try restoreTrailingWhitespace(allocator, merged, orig_trail);
+    defer allocator.free(merged);
+    defer allocator.free(final);
+
+    try writeFileContents(io, file_path, final);
 }
 
 /// Export entire configuration to SPD-SX directory structure
