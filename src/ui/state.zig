@@ -431,7 +431,8 @@ pub const EditorUI = struct {
 
     /// Handle mouse wheel scroll
     pub fn handleMouseWheel(self: *EditorUI, scroll_y: i32) void {
-        const scroll_speed: i32 = 28; // 2 items per scroll tick (14px per item)
+        const row_scroll = types.Layout.labeled_row_height;
+        const list_scroll = types.Layout.list_item_height;
 
         if (self.dropdown_popup.open) {
             const item_h: i32 = 20;
@@ -447,34 +448,34 @@ pub const EditorUI = struct {
 
         // If sample browser is open, handle its scrolling
         if (self.show_sample_browser and self.sample_browser.max_scroll > 0) {
-            self.sample_browser.scroll -= scroll_y * scroll_speed;
+            self.sample_browser.scroll -= scroll_y * list_scroll;
             self.sample_browser.scroll = std.math.clamp(self.sample_browser.scroll, 0, self.sample_browser.max_scroll);
             return;
         }
 
         // Check if mouse is over wave list
         if (self.isInBounds(self.scroll.wave_list_bounds)) {
-            self.scroll.wave_list_scroll -= scroll_y * scroll_speed;
+            self.scroll.wave_list_scroll -= scroll_y * list_scroll;
             self.scroll.wave_list_scroll = std.math.clamp(self.scroll.wave_list_scroll, 0, self.scroll.wave_list_max_scroll);
             return;
         }
 
         // Check if mouse is over kit list
         if (self.isInBounds(self.scroll.kit_list_bounds)) {
-            self.scroll.kit_list_scroll -= scroll_y * scroll_speed;
+            self.scroll.kit_list_scroll -= scroll_y * list_scroll;
             self.scroll.kit_list_scroll = std.math.clamp(self.scroll.kit_list_scroll, 0, self.scroll.kit_list_max_scroll);
             return;
         }
 
         // Check if mouse is over left panel
         if (self.isInBounds(self.scroll.left_panel_bounds)) {
-            self.scroll.left_panel_scroll -= scroll_y * scroll_speed;
+            self.scroll.left_panel_scroll -= scroll_y * row_scroll;
             self.scroll.left_panel_scroll = std.math.clamp(self.scroll.left_panel_scroll, 0, self.scroll.left_panel_max_scroll);
             return;
         }
 
         if (self.main_tab == .global_settings and self.isInBounds(self.scroll.global_settings_bounds)) {
-            self.scroll.global_settings_scroll -= scroll_y * scroll_speed;
+            self.scroll.global_settings_scroll -= scroll_y * row_scroll;
             self.scroll.global_settings_scroll = std.math.clamp(self.scroll.global_settings_scroll, 0, self.scroll.global_settings_max_scroll);
             return;
         }
@@ -719,7 +720,7 @@ pub const EditorUI = struct {
         const sb = &self.sample_browser;
         if (sb.file_count == 0) return;
         const list_h: i32 = 240;
-        const item_h: i32 = 18;
+        const item_h: i32 = types.Layout.list_item_height;
         const total_items: i32 = @intCast(sb.file_count);
         const total_content_height = total_items * item_h;
         sb.max_scroll = @max(0, total_content_height - list_h);

@@ -8,14 +8,23 @@ const audio = @import("audio.zig");
 const user_config = @import("config.zig");
 
 const Config = struct {
-    window_width: i32 = 1100,
-    window_height: i32 = 720,
+    window_width: i32 = ui.Layout.design_width,
+    window_height: i32 = ui.Layout.design_height,
     title: [*:0]const u8 = "SpeedSX",
 };
 
 /// Cap the main loop when VSync does not block SDL_RenderPresent (common on Linux).
 const TARGET_FPS: u64 = 60;
 const TARGET_FRAME_MS: u64 = 1000 / TARGET_FPS;
+
+fn refreshLogicalPresentation(renderer: *c.SDL_Renderer) void {
+    _ = c.SDL_SetRenderLogicalPresentation(
+        renderer,
+        ui.Layout.design_width,
+        ui.Layout.design_height,
+        c.SDL_LOGICAL_PRESENTATION_STRETCH,
+    );
+}
 
 const App = struct {
     window: *c.SDL_Window,
@@ -113,7 +122,7 @@ pub fn main(init: std.process.Init) !void {
         config.title,
         config.window_width,
         config.window_height,
-        c.SDL_WINDOW_RESIZABLE,
+        c.SDL_WINDOW_RESIZABLE | c.SDL_WINDOW_HIGH_PIXEL_DENSITY,
     ) orelse {
         std.debug.print("SDL_CreateWindow failed: {s}\n", .{c.SDL_GetError()});
         return error.WindowCreationFailed;
@@ -129,6 +138,7 @@ pub fn main(init: std.process.Init) !void {
 
     _ = c.SDL_SetRenderVSync(sdl_renderer, 1);
     _ = c.SDL_SetRenderDrawBlendMode(sdl_renderer, c.SDL_BLENDMODE_BLEND);
+    refreshLogicalPresentation(sdl_renderer);
 
     var app = App.init(window, sdl_renderer, allocator, io);
     defer app.deinit();
@@ -157,9 +167,13 @@ pub fn main(init: std.process.Init) !void {
 
         // Handle events
         while (c.SDL_PollEvent(&event)) {
+            _ = c.SDL_ConvertEventToRenderCoordinates(sdl_renderer, &event);
             switch (event.type) {
                 c.SDL_EVENT_QUIT => {
                     app.running = false;
+                },
+                c.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED, c.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => {
+                    refreshLogicalPresentation(sdl_renderer);
                 },
                 c.SDL_EVENT_MOUSE_MOTION => {
                     app.editor_ui.input.mouse_x = @intFromFloat(event.motion.x);
@@ -225,13 +239,8 @@ pub fn main(init: std.process.Init) !void {
         // Update
         update(&app, delta);
 
-        // Get window size
-        var width: c_int = 0;
-        var height: c_int = 0;
-        _ = c.SDL_GetWindowSize(window, &width, &height);
-
-        // Draw
-        draw(&app, width, height);
+        // Draw in logical design coordinates (SDL stretches to the physical window).
+        draw(&app, ui.Layout.design_width, ui.Layout.design_height);
 
         applyTextFieldUnfocusIfNeeded(&app);
         syncSdlTextInput(&app);
@@ -1168,8 +1177,10 @@ fn draw(app: *App, width: c_int, height: c_int) void {
             ui.drawKitListPanel(r, &app.editor_ui, kit_list_x, content_y + 8, &app.project);
         }
 
-        // Action buttons (right side, below kit list)
-        const action_result = ui.drawActionButtons(r, &app.editor_ui, right_panel_x, content_y + L.action_buttons_y, &app.project);
+        const panels_top = content_y + 8;
+        const panels_bottom = panels_top + @max(L.wave_list_panel_height, L.kit_list_panel_height);
+        const action_y = panels_bottom + L.row_gap;
+        const action_result = ui.drawActionButtons(r, &app.editor_ui, right_panel_x, action_y, &app.project);
         if (action_result.play_sample) {
             playCurrentPadSample(app);
         }
@@ -1181,8 +1192,9 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         }
     }
 
-    // File bar at bottom (with Open/Reload/Save)
+    // File bar at bottom; status bar stacked directly above it (not overlapping).
     const file_bar_y = height - L.file_bar_height;
+    const status_bar_y = file_bar_y - L.status_bar_height;
     const file_action = ui.drawFileBar(r, &app.editor_ui, 0, file_bar_y, width, &app.project);
     if (file_action.needs_open) {
         // Return to startup screen to select a different folder
@@ -1195,8 +1207,7 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         saveProject(app);
     }
 
-    // Status bar
-    ui.drawStatusBar(r, height - L.status_bar_height, width, &app.project, &app.editor_ui);
+    ui.drawStatusBar(r, status_bar_y, width, &app.project, &app.editor_ui);
 
     // Modals
     const center_x = @divFloor(width, 2);

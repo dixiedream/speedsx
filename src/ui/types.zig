@@ -6,9 +6,37 @@ const models = @import("../models.zig");
 
 /// Layout constants for consistent UI sizing
 pub const Layout = struct {
+    /// Logical render / layout coordinate system (SDL logical presentation).
+    pub const design_width: i32 = 1100;
+    pub const design_height: i32 = 720;
+
+    /// Matches bitmap font tiers in [`renderer.zig`](renderer.zig).
+    pub const font_char_height: i32 = 6;
+    pub const font_scale_small: i32 = 2;
+    pub const font_line_small: i32 = font_char_height * font_scale_small;
+    pub const font_scale_normal: i32 = 2;
+    pub const font_scale_large: i32 = 3;
+    pub const font_line_normal: i32 = font_char_height * font_scale_normal;
+    pub const font_line_large: i32 = font_char_height * font_scale_large;
+    pub const label_gap: i32 = 4;
+    /// Distance from control top edge to where the label is drawn (label sits above).
+    pub const label_above: i32 = font_line_small + label_gap;
+    pub const control_height: i32 = font_line_small + 8;
+    pub const slider_height: i32 = 10;
+    /// Width reserved to the right of a slider track for numeric labels.
+    pub const slider_value_width: i32 = 44;
+    pub const row_gap: i32 = 10;
+    pub const labeled_row_height: i32 = label_above + control_height + row_gap;
+    pub const labeled_slider_row_height: i32 = label_above + slider_height + row_gap + 6;
+    pub const labeled_field_row_height: i32 = label_above + control_height + row_gap;
+    pub const section_title_height: i32 = font_line_small + 8;
+    pub const inline_field_row_height: i32 = font_line_small + 6 + control_height + row_gap;
+    pub const inline_slider_row_height: i32 = font_line_small + 4 + slider_height + row_gap;
+    pub const dropdown_item_height: i32 = control_height + 4;
+
     // Window and content
-    pub const toolbar_height: i32 = 40;
-    pub const status_bar_height: i32 = 22;
+    pub const toolbar_height: i32 = 44;
+    pub const status_bar_height: i32 = 26;
     pub const file_bar_height: i32 = 50;
     pub const content_y: i32 = 50;
 
@@ -21,8 +49,8 @@ pub const Layout = struct {
     pub const grid_offset_y: i32 = 45; // Gap from content_y to grid
 
     // Auxiliary pads (triggers & footswitches)
-    pub const aux_pad_width: i32 = 60;
-    pub const aux_pad_height: i32 = 24;
+    pub const aux_pad_width: i32 = 72;
+    pub const aux_pad_height: i32 = control_height;
     pub const aux_pad_gap: i32 = 6;
 
     // Panels
@@ -33,22 +61,34 @@ pub const Layout = struct {
     pub const right_panel_gap: i32 = 34; // Gap between grid and right panels
 
     // Buttons
-    pub const button_height: i32 = 22;
+    pub const button_height: i32 = control_height;
     pub const button_gap: i32 = 4;
 
     // List items
-    pub const list_item_height: i32 = 14;
-    pub const list_header_height: i32 = 18;
+    pub const list_item_height: i32 = font_line_small + 8;
+    pub const list_header_height: i32 = font_line_small + 10;
     pub const list_padding: i32 = 8;
 
-    // Sliders
-    pub const slider_height: i32 = 10;
+    pub const wave_list_panel_height: i32 = 360;
+    pub const kit_list_panel_height: i32 = 260;
+    pub const wave_list_panel_width: i32 = wave_list_width;
+    pub const kit_list_panel_width: i32 = kit_list_width;
 
     // Modals
     pub const modal_padding: i32 = 12;
+    pub const modal_close_size: i32 = control_height;
 
-    // Action buttons position (relative to content_y)
-    pub const action_buttons_y: i32 = 380;
+    pub const action_button_min_width: i32 = 74;
+
+    /// Space reserved on the right of a scroll viewport for the scrollbar thumb.
+    pub const scrollbar_gutter: i32 = 12;
+    pub const scrollbar_width: i32 = 4;
+
+    // Global settings panel header layout
+    pub const global_settings_padding: i32 = 10;
+    pub const global_settings_title_tab_gap: i32 = 14;
+    pub const global_settings_tab_content_gap: i32 = 12;
+    pub const global_settings_field_max_width: i32 = 200;
 };
 
 // Color scheme (dark theme)
