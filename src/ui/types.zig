@@ -6,9 +6,37 @@ const models = @import("../models.zig");
 
 /// Layout constants for consistent UI sizing
 pub const Layout = struct {
+    /// Logical render / layout coordinate system (SDL logical presentation).
+    pub const design_width: i32 = 1100;
+    pub const design_height: i32 = 720;
+
+    /// Matches bitmap font tiers in [`renderer.zig`](renderer.zig).
+    pub const font_char_height: i32 = 6;
+    pub const font_scale_small: i32 = 1;
+    pub const font_line_small: i32 = font_char_height * font_scale_small;
+    pub const font_scale_normal: i32 = 2;
+    pub const font_scale_large: i32 = 3;
+    pub const font_line_normal: i32 = font_char_height * font_scale_normal;
+    pub const font_line_large: i32 = font_char_height * font_scale_large;
+    pub const label_gap: i32 = 4;
+    /// Distance from control top edge to where the label is drawn (label sits above).
+    pub const label_above: i32 = font_line_small + label_gap;
+    pub const control_height: i32 = font_line_small + 8;
+    pub const slider_height: i32 = 10;
+    /// Width reserved to the right of a slider track for numeric labels.
+    pub const slider_value_width: i32 = 44;
+    pub const row_gap: i32 = 10;
+    pub const labeled_row_height: i32 = label_above + control_height + row_gap;
+    pub const labeled_slider_row_height: i32 = label_above + slider_height + row_gap + 6;
+    pub const labeled_field_row_height: i32 = label_above + control_height + row_gap;
+    pub const section_title_height: i32 = font_line_small + 8;
+    pub const inline_field_row_height: i32 = font_line_small + 6 + control_height + row_gap;
+    pub const inline_slider_row_height: i32 = font_line_small + 4 + slider_height + row_gap;
+    pub const dropdown_item_height: i32 = control_height + 4;
+
     // Window and content
-    pub const toolbar_height: i32 = 40;
-    pub const status_bar_height: i32 = 22;
+    pub const toolbar_height: i32 = 44;
+    pub const status_bar_height: i32 = 26;
     pub const file_bar_height: i32 = 50;
     pub const content_y: i32 = 50;
 
@@ -21,8 +49,8 @@ pub const Layout = struct {
     pub const grid_offset_y: i32 = 45; // Gap from content_y to grid
 
     // Auxiliary pads (triggers & footswitches)
-    pub const aux_pad_width: i32 = 60;
-    pub const aux_pad_height: i32 = 24;
+    pub const aux_pad_width: i32 = 72;
+    pub const aux_pad_height: i32 = control_height;
     pub const aux_pad_gap: i32 = 6;
 
     // Panels
@@ -31,24 +59,53 @@ pub const Layout = struct {
     pub const wave_list_width: i32 = 140;
     pub const kit_list_width: i32 = 150;
     pub const right_panel_gap: i32 = 34; // Gap between grid and right panels
+    pub const right_margin: i32 = 8;
+    pub const wave_kit_column_gap: i32 = 6;
 
     // Buttons
-    pub const button_height: i32 = 22;
+    pub const button_height: i32 = control_height;
+    pub const action_button_height: i32 = control_height + 6;
     pub const button_gap: i32 = 4;
 
+    /// Vertical space reserved above the status bar for main tab content.
+    pub const main_view_bottom_inset: i32 = 16;
+    pub const global_viewport_bottom_reserve: i32 = 4;
+
+    pub fn mainViewHeight(window_height: i32) i32 {
+        return window_height - content_y - status_bar_height - file_bar_height - main_view_bottom_inset;
+    }
+
+    /// Vertical space used by the kit editor action button grid.
+    pub fn kitActionButtonsBlockHeight() i32 {
+        const rows: i32 = 6;
+        return rows * (action_button_height + button_gap) + row_gap;
+    }
+
     // List items
-    pub const list_item_height: i32 = 14;
-    pub const list_header_height: i32 = 18;
+    pub const list_item_height: i32 = font_line_small + 8;
+    pub const list_header_height: i32 = font_line_small + 10;
     pub const list_padding: i32 = 8;
 
-    // Sliders
-    pub const slider_height: i32 = 10;
+    pub const wave_list_panel_height: i32 = 360;
+    pub const kit_list_panel_height: i32 = 260;
+    pub const wave_list_panel_width: i32 = wave_list_width;
+    pub const kit_list_panel_width: i32 = kit_list_width;
 
     // Modals
     pub const modal_padding: i32 = 12;
+    pub const modal_close_size: i32 = control_height;
 
-    // Action buttons position (relative to content_y)
-    pub const action_buttons_y: i32 = 380;
+    pub const action_button_min_width: i32 = 74;
+
+    /// Space reserved on the right of a scroll viewport for the scrollbar thumb.
+    pub const scrollbar_gutter: i32 = 12;
+    pub const scrollbar_width: i32 = 4;
+
+    // Global settings panel header layout
+    pub const global_settings_padding: i32 = 10;
+    pub const global_settings_title_tab_gap: i32 = 14;
+    pub const global_settings_tab_content_gap: i32 = 12;
+    pub const global_settings_field_max_width: i32 = 200;
 };
 
 // Color scheme (dark theme)
@@ -140,6 +197,7 @@ pub const InputState = struct {
     mouse_y: i32 = 0,
     mouse_down: bool = false,
     mouse_clicked: bool = false,
+    mouse_double_clicked: bool = false,
     mouse_right_clicked: bool = false,
     /// SDL key modifier mask (e.g. KMOD_SHIFT) from SDL_GetModState, updated each frame
     key_mod: u16 = 0,
@@ -153,6 +211,7 @@ pub const TextInputState = struct {
     cursor_pos: u8 = 0,
     selection_start: u8 = 0,
     selection_end: u8 = 0,
+    selection_anchor: u8 = 0,
     has_selection: bool = false,
     cursor_blink: f32 = 0,
     text_field_clicked_this_frame: bool = false,
@@ -171,18 +230,67 @@ pub const DragDropState = struct {
     drop_target_pad: u8 = 0,
 };
 
+/// Primary editor view (toolbar)
+pub const EditorMainTab = enum {
+    kit_editor,
+    global_settings,
+    kit_chains,
+};
+
+/// Global settings sub-tab (SPD-SX menu groups)
+pub const GlobalSettingsCategory = enum {
+    system,
+    display,
+    midi,
+    click,
+    audio,
+    trigger,
+    control,
+    master_fx,
+
+    pub fn label(self: GlobalSettingsCategory) []const u8 {
+        return switch (self) {
+            .system => "System",
+            .display => "Display",
+            .midi => "MIDI",
+            .click => "Click",
+            .audio => "Audio",
+            .trigger => "Trigger",
+            .control => "Control",
+            .master_fx => "Master FX",
+        };
+    }
+
+    pub const tab_count: usize = 8;
+
+    pub fn count() usize {
+        return tab_count;
+    }
+};
+
 /// Scroll state for lists
 pub const ScrollState = struct {
     wave_list_scroll: i32 = 0,
     kit_list_scroll: i32 = 0,
-    kit_chain_scroll: i32 = 0,
+    kit_chains_chain_scroll: i32 = 0,
+    kit_chains_steps_scroll: i32 = 0,
+    kit_chains_kits_scroll: i32 = 0,
     left_panel_scroll: i32 = 0,
+    global_settings_scroll: i32 = 0,
     wave_list_bounds: ScrollBounds = .{},
     kit_list_bounds: ScrollBounds = .{},
     left_panel_bounds: ScrollBounds = .{},
+    global_settings_bounds: ScrollBounds = .{},
+    kit_chains_chain_bounds: ScrollBounds = .{},
+    kit_chains_steps_bounds: ScrollBounds = .{},
+    kit_chains_kits_bounds: ScrollBounds = .{},
     wave_list_max_scroll: i32 = 0,
     kit_list_max_scroll: i32 = 0,
     left_panel_max_scroll: i32 = 0,
+    global_settings_max_scroll: i32 = 0,
+    kit_chains_chain_max_scroll: i32 = 0,
+    kit_chains_steps_max_scroll: i32 = 0,
+    kit_chains_kits_max_scroll: i32 = 0,
 };
 
 /// Scroll bounds rectangle
@@ -212,6 +320,24 @@ pub const DropdownFieldId = enum {
     fx1_type,
     fx2_switch,
     fx2_type,
+    /// Global settings (and other) u8 fields with a scrollable option list
+    u8_value,
+};
+
+/// How to label each option in a u8_value dropdown popup
+pub const U8DropdownLabelMode = enum {
+    table,
+    level,
+    midi_cc,
+    midi_channel,
+    eq_gain_db,
+    lcd_scale,
+    sensitivity,
+    click_pan,
+    startup_kit,
+    wave_index,
+    preset_index,
+    xtalk_percent,
 };
 
 /// Open select-style dropdown popup (one at a time)
@@ -228,6 +354,11 @@ pub const DropdownPopupState = struct {
     item_count: u8 = 0,
     scroll: i32 = 0,
     max_scroll: i32 = 0,
+    u8_target: ?*u8 = null,
+    u8_min: u8 = 0,
+    u8_max: u8 = 0,
+    u8_label_mode: U8DropdownLabelMode = .table,
+    u8_option_labels: []const []const u8 = &.{},
 };
 
 /// Context menu type
@@ -464,9 +595,16 @@ pub const WaveEditorAction = struct {
 
 /// Wave context menu action result
 pub const WaveContextMenuAction = struct {
+    play_wave: bool = false,
     open_editor: bool = false,
     delete_wave: bool = false,
     wave_to_delete: u16 = 0,
+};
+
+/// Wave list panel action (e.g. double-click play)
+pub const WaveListPanelAction = struct {
+    play_wave: bool = false,
+    wave_index: u16 = 0,
 };
 
 /// File drop from host OS state

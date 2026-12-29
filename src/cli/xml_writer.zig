@@ -287,22 +287,186 @@ pub fn writeTagListFile(io: std.Io, tags: []const TagListEntry, file_path: []con
 
 const xml = @import("xml.zig");
 
+const sysparam = @import("sysparam.zig");
+const SetupPrm = sysparam.SetupPrm;
+const SysPrm = sysparam.SysPrm;
+const MasterEffectPrm = sysparam.MasterEffectPrm;
+
+fn writeIntPad(writer: *XmlWriter, pad: sysparam.IntPadPrm) !void {
+    try writer.openTag("IntPad");
+    try writer.writeIntElement("Sens", pad.sens);
+    try writer.writeIntElement("Threshold", pad.threshold);
+    try writer.writeIntElement("Curve", pad.curve);
+    try writer.closeTag("IntPad");
+}
+
+fn writeExtPad(writer: *XmlWriter, pad: sysparam.ExtPadPrm) !void {
+    try writer.openTag("ExtPad");
+    try writer.writeIntElement("InputMode", pad.input_mode);
+    try writer.writeIntElement("PadType", pad.pad_type);
+    try writer.writeIntElement("Sens", pad.sens);
+    try writer.writeIntElement("Threshold", pad.threshold);
+    try writer.writeIntElement("Curve", pad.curve);
+    try writer.writeIntElement("ScanTime", pad.scan_time);
+    try writer.writeIntElement("RetrigCxl", pad.retrig_cxl);
+    try writer.writeIntElement("MaskTime", pad.mask_time);
+    try writer.writeIntElement("XtalkCxl", pad.xtalk_cxl);
+    try writer.writeIntElement("RimAdjust", pad.rim_adjust);
+    try writer.writeIntElement("RimGain", pad.rim_gain);
+    try writer.writeIntElement("NoiseCxl", pad.noise_cxl);
+    try writer.closeTag("ExtPad");
+}
+
+fn writeSetupPrm(writer: *XmlWriter, setup: *const SetupPrm) !void {
+    try writer.openTag("SetupPrm");
+    try writer.writeIntElement("LCDContrast", setup.lcd_contrast);
+    try writer.writeIntElement("LCDBright", setup.lcd_bright);
+    try writer.writeIntElement("PadIllumi", setup.pad_illumi);
+    try writer.writeIntElement("TempoIndi", setup.tempo_indi);
+    try writer.writeIntElement("FS1Porality", setup.fs1_porality);
+    try writer.writeIntElement("FS2Porality", setup.fs2_porality);
+    try writer.writeIntElement("MIDICh", setup.midi_ch);
+    try writer.writeIntElement("MIDISync", setup.midi_sync);
+    try writer.writeIntElement("LocalCtrl", setup.local_ctrl);
+    try writer.writeIntElement("SoftThru", setup.soft_thru);
+    try writer.writeIntElement("MIDIPCCtrl", setup.midi_pc_ctrl);
+    try writer.writeIntElement("MIDICCCtrl", setup.midi_cc_ctrl);
+    try writer.writeIntElement("MEfctCCSel", setup.mefct_cc_sel);
+    try writer.writeIntElement("MEfctCCKnob1", setup.mefct_cc_knob1);
+    try writer.writeIntElement("MEfctCCKnob2", setup.mefct_cc_knob2);
+    try writer.writeIntElement("USBMIDIThru", setup.usb_midi_thru);
+    try writer.writeIntElement("PadLock", setup.pad_lock);
+    try writer.writeIntElement("AutoPowerOff", setup.auto_power_off);
+    try writer.writeIntElement("DispMode", setup.disp_mode);
+    try writer.writeIntElement("MultiView", setup.multi_view);
+    try writer.writeIntElement("USBDevMode", setup.usb_dev_mode);
+    try writer.writeIntElement("StartupKit", setup.startup_kit);
+    for (setup.int_pads) |pad| {
+        try writeIntPad(writer, pad);
+    }
+    for (setup.ext_pads) |pad| {
+        try writeExtPad(writer, pad);
+    }
+    try writer.closeTag("SetupPrm");
+}
+
+fn writeSysPrm(writer: *XmlWriter, sys: *const SysPrm) !void {
+    try writer.openTag("SysPrm");
+    try writer.writeIntElement("ClickSndGrp", sys.click_snd_grp);
+    try writer.writeIntElement("ClickSnd", sys.click_snd);
+    try writer.writeIntElement("ClickWv", sys.click_wv);
+    try writer.writeIntElement("ClickInterval", sys.click_interval);
+    try writer.writeIntElement("ClickPan", sys.click_pan);
+    try writer.writeIntElement("ClickAsgn", sys.click_asgn);
+    try writer.writeIntElement("ClickLevel", sys.click_level);
+    try writer.writeIntElement("AudInLevel", sys.aud_in_level);
+    try writer.writeIntElement("AudInAsgn", sys.aud_in_asgn);
+    try writer.writeIntElement("Fx2Asgn", sys.fx2_asgn);
+    try writer.writeIntElement("SystemGain", sys.system_gain);
+    try writer.writeIntElement("SubOutLevel", sys.sub_out_level);
+    try writer.writeIntElement("USBDAudInLevel", sys.usbd_aud_in_level);
+    try writer.writeIntElement("KitChainSw", sys.kit_chain_sw);
+    try writer.writeIntElement("KitChainBank", sys.kit_chain_bank);
+    try writer.writeIntElement("PadCtrlPad1", sys.pad_ctrl_pad[0]);
+    try writer.writeIntElement("PadCtrlPad2", sys.pad_ctrl_pad[1]);
+    try writer.writeIntElement("PadCtrlPad3", sys.pad_ctrl_pad[2]);
+    try writer.writeIntElement("PadCtrlPad4", sys.pad_ctrl_pad[3]);
+    try writer.writeIntElement("PadCtrlPad5", sys.pad_ctrl_pad[4]);
+    try writer.writeIntElement("PadCtrlPad6", sys.pad_ctrl_pad[5]);
+    try writer.writeIntElement("PadCtrlPad7", sys.pad_ctrl_pad[6]);
+    try writer.writeIntElement("PadCtrlPad8", sys.pad_ctrl_pad[7]);
+    try writer.writeIntElement("PadCtrlPad9", sys.pad_ctrl_pad[8]);
+    try writer.writeIntElement("PadCtrlExt1", sys.pad_ctrl_ext[0]);
+    try writer.writeIntElement("PadCtrlExt2", sys.pad_ctrl_ext[1]);
+    try writer.writeIntElement("PadCtrlExt3", sys.pad_ctrl_ext[2]);
+    try writer.writeIntElement("PadCtrlExt4", sys.pad_ctrl_ext[3]);
+    try writer.writeIntElement("PadCtrlFS1", sys.pad_ctrl_fs1);
+    try writer.writeIntElement("PadCtrlFS2", sys.pad_ctrl_fs2);
+    try writer.writeIntElement("VLinkMode", sys.vlink_mode);
+    try writer.writeIntElement("VLinkBank", sys.vlink_bank);
+    try writer.writeIntElement("VLinkCh", sys.vlink_ch);
+    try writer.writeIntElement("VLinkKnob1CC", sys.vlink_knob1_cc);
+    try writer.writeIntElement("VLinkKnob2CC", sys.vlink_knob2_cc);
+    try writer.writeIntElement("VLinkCtrlOnly", sys.vlink_ctrl_only);
+    try writer.closeTag("SysPrm");
+}
+
+fn writeMePrmBlock(writer: *XmlWriter, prefix: []const u8, prms: *const [sysparam.FX_BLOCK_PRM_COUNT]u8) !void {
+    var i: usize = 0;
+    while (i < sysparam.FX_BLOCK_PRM_COUNT) : (i += 1) {
+        var name_buf: [16]u8 = undefined;
+        const tag = try std.fmt.bufPrint(&name_buf, "{s}{d}", .{ prefix, i });
+        try writer.writeIntElement(tag, prms[i]);
+    }
+}
+
+fn writeMasterEffectPrm(writer: *XmlWriter, me: *const MasterEffectPrm) !void {
+    try writer.openTag("MEfctPrm");
+    try writer.writeIntElement("MEQLoGain", me.meq_lo_gain);
+    try writer.writeIntElement("MEQMidFreq", me.meq_mid_freq);
+    try writer.writeIntElement("MEQMidGain", me.meq_mid_gain);
+    try writer.writeIntElement("MEQHiGain", me.meq_hi_gain);
+    try writer.writeIntElement("FltrPreset", me.fltr_preset);
+    try writer.writeIntElement("DlyPreset", me.dly_preset);
+    try writer.writeIntElement("SLoopPreset", me.sloop_preset);
+    try writer.writeIntElement("FltrType", me.fltr_type);
+    try writeMePrmBlock(writer, "FltrPrm", &me.fltr_prm);
+    try writer.writeIntElement("DrType", me.dr_type);
+    try writeMePrmBlock(writer, "DrPrm", &me.dr_prm);
+    try writer.writeIntElement("SpType", me.sp_type);
+    try writeMePrmBlock(writer, "SpPrm", &me.sp_prm);
+    try writer.writeIntElement("FxType", me.fx_type);
+    try writeMePrmBlock(writer, "FxPrm", &me.fx_prm);
+    try writer.closeTag("MEfctPrm");
+}
+
+fn formatSetupPrmSection(allocator: Allocator, setup: *const SetupPrm) ![]u8 {
+    var buf = std.Io.Writer.Allocating.init(allocator);
+    defer buf.deinit();
+    var writer = XmlWriter.init(&buf.writer);
+    try writeSetupPrm(&writer, setup);
+    return buf.toOwnedSlice();
+}
+
+fn formatSysPrmSection(allocator: Allocator, sys: *const SysPrm) ![]u8 {
+    var buf = std.Io.Writer.Allocating.init(allocator);
+    defer buf.deinit();
+    var writer = XmlWriter.init(&buf.writer);
+    try writeSysPrm(&writer, sys);
+    return buf.toOwnedSlice();
+}
+
+fn formatMasterEffectSection(allocator: Allocator, me: *const MasterEffectPrm) ![]u8 {
+    var buf = std.Io.Writer.Allocating.init(allocator);
+    defer buf.deinit();
+    var writer = XmlWriter.init(&buf.writer);
+    try writeMasterEffectPrm(&writer, me);
+    return buf.toOwnedSlice();
+}
+
+/// Replace a top-level XML section by open/close tag names, or append if missing.
+pub fn replaceTopLevelSection(allocator: Allocator, existing: []const u8, open_tag: []const u8, close_tag: []const u8, new_section: []const u8) ![]u8 {
+    const start = std.mem.indexOf(u8, existing, open_tag) orelse {
+        if (existing.len == 0) return try allocator.dupe(u8, new_section);
+        const merged = try std.mem.concat(allocator, u8, &.{ existing, "\r\n", new_section });
+        return merged;
+    };
+    const tail = existing[start..];
+    const close_rel = std.mem.indexOf(u8, tail, close_tag) orelse {
+        return try allocator.dupe(u8, new_section);
+    };
+    const end = start + close_rel + close_tag.len;
+
+    const merged = try std.mem.concat(allocator, u8, &.{ existing[0..start], new_section, existing[end..] });
+    return merged;
+}
+
 const kit_chain_open = "<KitChainPrm>";
 const kit_chain_close = "</KitChainPrm>";
 
 /// Replace only the KitChainPrm section, preserving SetupPrm, MEfctPrm, etc.
 pub fn replaceKitChainPrmSection(allocator: Allocator, existing: []const u8, new_section: []const u8) ![]u8 {
-    const start = std.mem.indexOf(u8, existing, kit_chain_open) orelse {
-        return try allocator.dupe(u8, new_section);
-    };
-    const tail = existing[start..];
-    const close_rel = std.mem.indexOf(u8, tail, kit_chain_close) orelse {
-        return try allocator.dupe(u8, new_section);
-    };
-    const end = start + close_rel + kit_chain_close.len;
-
-    const merged = try std.mem.concat(allocator, u8, &.{ existing[0..start], new_section, existing[end..] });
-    return merged;
+    return replaceTopLevelSection(allocator, existing, kit_chain_open, kit_chain_close, new_section);
 }
 
 fn writeKitChainPrm(writer: *XmlWriter, chains: []const KitChain) !void {
@@ -371,17 +535,47 @@ fn writeFileContents(io: std.Io, file_path: []const u8, data: []const u8) !void 
 
 /// Write kit chains to sysparam.spd, preserving other top-level sections when present.
 pub fn writeKitChainFile(allocator: Allocator, io: std.Io, chains: []const KitChain, file_path: []const u8) !void {
-    const new_section = try formatKitChainPrm(allocator, chains);
-    defer allocator.free(new_section);
+    try writeSysparamFile(allocator, io, null, chains, file_path);
+}
 
-    const merged = blk: {
-        const existing = xml.readFileContents(allocator, io, file_path, 1024 * 1024) catch |err| switch (err) {
-            error.FileNotFound => break :blk try allocator.dupe(u8, new_section),
-            else => return err,
-        };
-        defer allocator.free(existing);
-        break :blk try replaceKitChainPrmSection(allocator, existing, new_section);
+/// Write global sections and kit chains to sysparam.spd, merging with existing content.
+pub fn writeSysparamFile(
+    allocator: Allocator,
+    io: std.Io,
+    global: ?*const sysparam.GlobalSysparam,
+    chains: []const KitChain,
+    file_path: []const u8,
+) !void {
+    const chain_section = try formatKitChainPrm(allocator, chains);
+    defer allocator.free(chain_section);
+
+    var data = xml.readFileContents(allocator, io, file_path, 1024 * 1024) catch |err| switch (err) {
+        error.FileNotFound => try allocator.alloc(u8, 0),
+        else => return err,
     };
+    defer allocator.free(data);
+
+    if (global) |g| {
+        const setup_section = try formatSetupPrmSection(allocator, &g.setup);
+        defer allocator.free(setup_section);
+        const next = try replaceTopLevelSection(allocator, data, "<SetupPrm>", "</SetupPrm>", setup_section);
+        allocator.free(data);
+        data = next;
+
+        const sys_section = try formatSysPrmSection(allocator, &g.sys);
+        defer allocator.free(sys_section);
+        const next2 = try replaceTopLevelSection(allocator, data, "<SysPrm>", "</SysPrm>", sys_section);
+        allocator.free(data);
+        data = next2;
+
+        const mefct_section = try formatMasterEffectSection(allocator, &g.master_effect);
+        defer allocator.free(mefct_section);
+        const next3 = try replaceTopLevelSection(allocator, data, "<MEfctPrm>", "</MEfctPrm>", mefct_section);
+        allocator.free(data);
+        data = next3;
+    }
+
+    const merged = try replaceKitChainPrmSection(allocator, data, chain_section);
     defer allocator.free(merged);
 
     try writeFileContents(io, file_path, merged);
@@ -423,10 +617,10 @@ pub fn exportConfiguration(io: std.Io, data_store: *const storage.DataStore, bas
     defer allocator.free(tag_file);
     try writeTagListFile(io, data_store.tags.getAll(), tag_file);
 
-    // Write kit chains
+    // Write sysparam (global settings + kit chains)
     const chain_file = try std.fmt.allocPrint(allocator, "{s}/sysparam.spd", .{system_dir});
     defer allocator.free(chain_file);
-    try writeKitChainFile(allocator, io, data_store.kit_chains.getAll(), chain_file);
+    try writeSysparamFile(allocator, io, &data_store.global, data_store.kit_chains.getAll(), chain_file);
 }
 
 test "replaceKitChainPrmSection preserves surrounding sysparam content" {
