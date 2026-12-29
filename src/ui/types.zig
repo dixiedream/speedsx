@@ -197,6 +197,7 @@ pub const InputState = struct {
     mouse_y: i32 = 0,
     mouse_down: bool = false,
     mouse_clicked: bool = false,
+    mouse_double_clicked: bool = false,
     mouse_right_clicked: bool = false,
     /// SDL key modifier mask (e.g. KMOD_SHIFT) from SDL_GetModState, updated each frame
     key_mod: u16 = 0,
@@ -594,9 +595,16 @@ pub const WaveEditorAction = struct {
 
 /// Wave context menu action result
 pub const WaveContextMenuAction = struct {
+    play_wave: bool = false,
     open_editor: bool = false,
     delete_wave: bool = false,
     wave_to_delete: u16 = 0,
+};
+
+/// Wave list panel action (e.g. double-click play)
+pub const WaveListPanelAction = struct {
+    play_wave: bool = false,
+    wave_index: u16 = 0,
 };
 
 /// File drop from host OS state

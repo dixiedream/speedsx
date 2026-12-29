@@ -161,6 +161,7 @@ pub fn main(init: std.process.Init) !void {
 
         // Reset per-frame state
         app.editor_ui.input.mouse_clicked = false;
+        app.editor_ui.input.mouse_double_clicked = false;
         app.editor_ui.input.mouse_right_clicked = false;
         app.editor_ui.input.key_mod = @intCast(c.SDL_GetModState() & 0xFFFF);
         app.editor_ui.beginFrame();
@@ -185,6 +186,9 @@ pub fn main(init: std.process.Init) !void {
                     if (event.button.button == c.SDL_BUTTON_LEFT and event.button.down) {
                         app.editor_ui.input.mouse_down = true;
                         app.editor_ui.input.mouse_clicked = true;
+                        if (event.button.clicks >= 2) {
+                            app.editor_ui.input.mouse_double_clicked = true;
+                        }
                         app.editor_ui.input.key_mod = @intCast(c.SDL_GetModState() & 0xFFFF);
 
                         if (app.editor_ui.context_menu.open) {}
@@ -1077,6 +1081,20 @@ fn playCurrentPadSample(app: *App) void {
     playPadSample(app, app.editor_ui.selected_pad);
 }
 
+/// Play a sample from the project wave list by index
+fn playWaveSample(app: *App, wave_index: u16) void {
+    if (wave_index >= app.project.sample_library.count) return;
+
+    const sample = &app.project.sample_library.samples[wave_index];
+    const sample_path = sample.getPath();
+    if (sample_path.len == 0) return;
+
+    app.audio_player.stop();
+    app.audio_player.playFile(sample_path, &app.current_sample) catch {
+        app.editor_ui.showError("Failed to play sample");
+    };
+}
+
 /// Delete a wave from the sample library and its physical files
 fn deleteWave(app: *App, wave_index: u16) void {
     if (wave_index >= app.project.sample_library.count) return;
@@ -1171,7 +1189,10 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         const list_panel_h = main_view_h - 8 - L.kitActionButtonsBlockHeight();
 
         if (app.editor_ui.show_wave_list) {
-            ui.drawWaveListPanel(r, &app.editor_ui, wave_list_x, panels_top, list_panel_h, &app.project);
+            const wave_action = ui.drawWaveListPanel(r, &app.editor_ui, wave_list_x, panels_top, list_panel_h, &app.project);
+            if (wave_action.play_wave) {
+                playWaveSample(app, wave_action.wave_index);
+            }
         }
 
         if (app.editor_ui.show_kit_list) {
@@ -1274,6 +1295,9 @@ fn draw(app: *App, width: c_int, height: c_int) void {
 
     // Wave context menu
     const wave_menu_action = ui.drawWaveContextMenu(r, &app.editor_ui, &app.project);
+    if (wave_menu_action.play_wave) {
+        playWaveSample(app, app.editor_ui.context_menu.wave);
+    }
     if (wave_menu_action.open_editor) {
         const wave_idx = app.editor_ui.context_menu.wave;
         if (wave_idx < app.project.sample_library.count) {

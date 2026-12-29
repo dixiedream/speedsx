@@ -23,7 +23,8 @@ const lerpColor = widgets.lerpColor;
 const lightenColor = widgets.lightenColor;
 
 /// Draw Wave/Sample list panel
-pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i32, project: *models.Project) void {
+pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i32, project: *models.Project) types.WaveListPanelAction {
+    var result = types.WaveListPanelAction{};
     const panel_w: i32 = Layout.wave_list_panel_width;
     const header_h: i32 = Layout.list_header_height;
     const item_h: i32 = Layout.list_item_height;
@@ -64,7 +65,7 @@ pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i
         r.drawTextSmall("Drop audio", x + 26, panel_mid + 2, Colors.text_dim);
         r.drawTextSmall("files here", x + 30, panel_mid + 14, Colors.text_dim);
         r.clearClipRect();
-        return;
+        return result;
     }
 
     var i: u16 = 0;
@@ -95,7 +96,13 @@ pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i
         const text_color = if (is_selected) Colors.accent else Colors.text;
         r.drawTextSmall(clipped_name, x + 34, item_y + @divFloor(item_h - Layout.font_line_small, 2), text_color);
 
-        if (!ui.isModalOpen() and item_hovered and ui.isClicked(x + 4, item_y, panel_w - 12, item_h)) {
+        const handled_double = !ui.isModalOpen() and item_hovered and ui.input.mouse_double_clicked;
+        if (handled_double) {
+            ui.selected_wave = i;
+            ui.cancelDrag();
+            result.play_wave = true;
+            result.wave_index = i;
+        } else if (!ui.isModalOpen() and item_hovered and ui.isClicked(x + 4, item_y, panel_w - 12, item_h)) {
             ui.selected_wave = i;
         }
 
@@ -105,11 +112,12 @@ pub fn drawWaveListPanel(r: *Renderer, ui: *EditorUI, x: i32, y: i32, panel_h: i
             ui.openWaveContextMenu(i);
         }
 
-        if (!ui.isModalOpen() and item_hovered and ui.input.mouse_down and ui.drag.drag_type == .none and sample_name.len > 0) {
+        if (!handled_double and !ui.isModalOpen() and item_hovered and ui.input.mouse_down and ui.drag.drag_type == .none and sample_name.len > 0) {
             ui.startDragWave(i, sample_name);
         }
     }
     r.clearClipRect();
+    return result;
 }
 
 /// Draw Kit list panel
@@ -850,9 +858,9 @@ pub fn drawWaveContextMenu(r: *Renderer, ui: *EditorUI, project: *const models.P
 
     if (!ui.context_menu.open or ui.context_menu.menu_type != .wave) return action;
 
-    const menu_w: i32 = 100;
+    const menu_w: i32 = 108;
     const item_h: i32 = Layout.button_height;
-    const menu_items = 3;
+    const menu_items = 4;
     const menu_h: i32 = item_h * menu_items + 2;
 
     const x = ui.context_menu.x;
@@ -865,6 +873,18 @@ pub fn drawWaveContextMenu(r: *Renderer, ui: *EditorUI, project: *const models.P
     var item_y = y + 1;
     const wave_index = ui.context_menu.wave;
     const has_wave = wave_index < project.sample_library.count;
+
+    const play_hovered = ui.isHovered(x, item_y, menu_w, item_h) and has_wave;
+    if (play_hovered) {
+        r.fillRect(x + 1, item_y, menu_w - 2, item_h, Colors.accent_dark);
+    }
+    const play_color = if (has_wave) Colors.text else Colors.text_dim;
+    r.drawTextSmall("Play", x + 8, r.centeredTextYSmall(item_y, item_h), play_color);
+    if (play_hovered and ui.input.mouse_clicked) {
+        ui.closeContextMenu();
+        action.play_wave = true;
+    }
+    item_y += item_h;
 
     // Edit Wave option
     const edit_hovered = ui.isHovered(x, item_y, menu_w, item_h) and has_wave;
