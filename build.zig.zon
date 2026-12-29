@@ -1,6 +1,6 @@
 .{
     .name = .speedsx,
-    .version = "0.2.5",
+    .version = "0.4.1",
     .fingerprint = 0x3f657c2eebd271d,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{},
