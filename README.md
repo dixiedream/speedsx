@@ -30,7 +30,6 @@ SpeedSX is not distributed as official prebuilt binaries from this repository. P
 |--------|----------|--------|
 | **Build from source** | Linux, macOS, Windows | Below |
 | **make install** | Linux, macOS | [Makefile](Makefile) — [PACKAGING.md](PACKAGING.md) |
-| **Flatpak** | Linux | [packaging/flatpak/](packaging/flatpak/) |
 | **Arch Linux (AUR)** | Arch and derivatives | [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
 
 ## Building from source

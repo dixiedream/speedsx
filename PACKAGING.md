@@ -22,7 +22,6 @@ Windows: use `zig build` directly — see the README.
 
 | Format | Location |
 |--------|----------|
-| **Flatpak** | [`packaging/flatpak/com.dixiedream.speedsx.yml`](packaging/flatpak/com.dixiedream.speedsx.yml) |
 | **Arch (AUR)** | [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) |
 
 See [packaging/README.md](packaging/README.md) for an overview.

@@ -414,10 +414,10 @@ fn writeMePrmBlock(writer: *XmlWriter, prefix: []const u8, prms: *const [syspara
 
 fn writeMasterEffectPrm(writer: *XmlWriter, me: *const MasterEffectPrm) !void {
     try writer.openTag("MEfctPrm");
-    try writer.writeIntElement("MEQLoGain", me.meq_lo_gain);
+    try writer.writeIntElement("MEQLoGain", sysparam.meqGainToXml(me.meq_lo_gain));
     try writer.writeIntElement("MEQMidFreq", me.meq_mid_freq);
-    try writer.writeIntElement("MEQMidGain", me.meq_mid_gain);
-    try writer.writeIntElement("MEQHiGain", me.meq_hi_gain);
+    try writer.writeIntElement("MEQMidGain", sysparam.meqGainToXml(me.meq_mid_gain));
+    try writer.writeIntElement("MEQHiGain", sysparam.meqGainToXml(me.meq_hi_gain));
     try writer.writeIntElement("FltrPreset", me.fltr_preset);
     try writer.writeIntElement("DlyPreset", me.dly_preset);
     try writer.writeIntElement("SLoopPreset", me.sloop_preset);
