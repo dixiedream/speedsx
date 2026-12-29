@@ -10,7 +10,9 @@ TARGET := speedsx
 OUT_DIR := zig-out
 BIN := $(OUT_DIR)/bin/$(TARGET)
 
-.PHONY: all build release install uninstall test smoke clean help
+VERSION ?= dev
+
+.PHONY: all build release install uninstall test smoke clean help appimage
 
 all: build
 
@@ -37,6 +39,13 @@ smoke: build
 		"$(BIN)" --version; \
 	fi
 
+appimage: release
+	@if [ "$$(uname -s)" != "Linux" ]; then \
+		echo "AppImage builds are supported on Linux only." >&2; \
+		exit 1; \
+	fi
+	VERSION="$(VERSION)" "$(CURDIR)/packaging/appimage/build-appimage.sh" "$(VERSION)"
+
 clean:
 	rm -rf "$(OUT_DIR)"
 	-rm -rf "${ZIG_GLOBAL_CACHE_DIR}"
@@ -49,6 +58,7 @@ help:
 	@echo "  uninstall- remove installed binary"
 	@echo "  test     - run core unit tests"
 	@echo "  smoke    - run speedsx --version (dummy video on Linux)"
+	@echo "  appimage - Linux AppImage in $(OUT_DIR)/ (VERSION=$(VERSION))"
 	@echo "  clean    - remove zig-out and .zig-cache"
 	@echo ""
-	@echo "Variables: ZIG, PREFIX, OPTIMIZE, ZIG_GLOBAL_CACHE_DIR"
+	@echo "Variables: ZIG, PREFIX, OPTIMIZE, VERSION, ZIG_GLOBAL_CACHE_DIR"
