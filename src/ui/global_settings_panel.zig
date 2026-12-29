@@ -125,7 +125,7 @@ fn drawCategoryContent(
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Auto Power Off", &setup.auto_power_off, labels.auto_power_off);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "USB Dev Mode", &setup.usb_dev_mode, labels.usb_dev_mode);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "USB Mode", &setup.usb_dev_mode, labels.usb_dev_mode);
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Pad Lock", &setup.pad_lock, labels.on_off);
             y.* += row_h;
@@ -137,7 +137,7 @@ fn drawCategoryContent(
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "FS2 Polarity", &setup.fs2_porality, labels.fs_polarity);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Kit Chain SW", &sys.kit_chain_sw, labels.on_off);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Kit Chain ON/OFF", &sys.kit_chain_sw, labels.on_off);
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Kit Chain Bank", &sys.kit_chain_bank, labels.kit_chain_bank);
             y.* += row_h;
@@ -145,7 +145,7 @@ fn drawCategoryContent(
         .display => {
             if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "LCD Contrast", &setup.lcd_contrast, 0, 9, .lcd_scale, &val_buf);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "LCD Bright", &setup.lcd_bright, 0, 9, .lcd_scale, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "LCD Brightness", &setup.lcd_bright, 0, 9, .lcd_scale, &val_buf);
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Pad Illumination", &setup.pad_illumi, labels.pad_illumi);
             y.* += row_h;
@@ -157,7 +157,7 @@ fn drawCategoryContent(
             y.* += row_h;
         },
         .midi => {
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "MIDI Ch", &setup.midi_ch, 0, 15, .midi_channel, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "MIDI Channel", &setup.midi_ch, 0, 15, .midi_channel, &val_buf);
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "MIDI Sync", &setup.midi_sync, labels.midi_sync);
             y.* += row_h;
@@ -171,15 +171,15 @@ fn drawCategoryContent(
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "USB MIDI Thru", &setup.usb_midi_thru, labels.on_off);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "MEfct CC Sel", &setup.mefct_cc_sel, 0, 127, .midi_cc, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "Master effect CC Sel", &setup.mefct_cc_sel, 0, 127, .midi_cc, &val_buf);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "MEfct CC Knob 1", &setup.mefct_cc_knob1, 0, 127, .midi_cc, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "Master effect CC Knob 1", &setup.mefct_cc_knob1, 0, 127, .midi_cc, &val_buf);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "MEfct CC Knob 2", &setup.mefct_cc_knob2, 0, 127, .midi_cc, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "Master effect CC Knob 2", &setup.mefct_cc_knob2, 0, 127, .midi_cc, &val_buf);
             y.* += row_h;
         },
         .click => {
-            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Click Snd Grp", &sys.click_snd_grp, labels.click_sound_group);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Click Sound Group", &sys.click_snd_grp, labels.click_sound_group);
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) {
                 if (sys.click_snd_grp == 0) {

@@ -1,46 +1,37 @@
-# Packaging and releases
+# Packaging
 
-There is no GitHub Actions CI or automated release pipeline in this repository. End users and packagers produce binaries on their machines or via distro formats. See [packaging/README.md](packaging/README.md).
+There is no CI or automated binary publishing in this repository. Install by building locally or use a community package format below.
 
-## Build from source
+## Build and install
 
-See [README.md](README.md#building-from-source). Requires **Zig 0.17.0** and system **SDL3** (pkg-config).
+End users: see [README.md](README.md#building-from-source). Requires **Zig 0.17.0** and system **SDL3** (pkg-config).
 
-## Portable archive
-
-`zig build release` (alias `zig build dist`) creates a self-contained tree under `zig-out/staging-<os>-<arch>/` and an archive in `zig-out/dist/`. Bundling uses [`scripts/bundle-sdl.sh`](scripts/bundle-sdl.sh) (and Windows [`scripts/bundle-windows-release.sh`](scripts/bundle-windows-release.sh)).
+On **Linux** and **macOS**, the root [Makefile](Makefile) wraps common tasks:
 
 ```bash
-zig build distcheck \
-  -Doptimize=ReleaseFast \
-  -Dstrip=true \
-  -Dversion=0.2.6
+make release          # ReleaseFast, stripped → zig-out/bin/speedsx
+make install PREFIX=/usr/local
+DESTDIR=/tmp/stage make install PREFIX=/usr   # packagers
+make test
+make smoke            # speedsx --version (dummy video on Linux)
 ```
 
-`distcheck` extracts the archive and runs the bundled `speedsx --version`. On Windows (MSYS2 MinGW64 on `PATH`, `PKG_CONFIG_PATH` set):
+Windows: use `zig build` directly — see the README.
 
-```bash
-zig build distcheck -Doptimize=ReleaseFast -Dstrip=true -Dversion=0.2.6 -Dtarget=x86_64-windows-gnu
-```
-
-| Step | Meaning |
-|------|---------|
-| `zig build release` | Portable archive under `zig-out/dist/` |
-| `zig build distcheck` | `release` + smoke-test extracted bundle |
-
-Logic lives in [`src/build/SpeedsxDist.zig`](src/build/SpeedsxDist.zig).
-
-## Linux formats
+## Linux package formats
 
 | Format | Location |
 |--------|----------|
-| **AppImage** | [`packaging/appimage/build-appimage.sh`](packaging/appimage/build-appimage.sh) |
 | **Flatpak** | [`packaging/flatpak/com.dixiedream.speedsx.yml`](packaging/flatpak/com.dixiedream.speedsx.yml) |
 | **Arch (AUR)** | [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) |
 
+See [packaging/README.md](packaging/README.md) for an overview.
+
+**AppImage** is [deprecated](packaging/appimage/README.md) (not maintained here).
+
 ## Version tags (maintainers)
 
-Optional semver tags (`vX.Y.Z`) are for git reference only. Run `zig build test-core` before tagging. Publish binaries through portable archives or the packaging paths above.
+Optional semver tags (`vX.Y.Z`) are for git reference only. Before tagging, run `make test` or `zig build test-core` and `make smoke` if you built the binary locally.
 
 ## Zig version
 

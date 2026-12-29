@@ -1,9 +1,9 @@
 # AppImage
 
-Build on **x86_64 Linux** with Zig 0.17.0, SDL3 dev packages, `patchelf`, and [appimagetool](https://appimage.github.io/appimagetool/).
+AppImage packaging is **not maintained** in this repository. SpeedSX expects **SDL3** from your system; we do not ship self-contained binaries.
 
-```bash
-./packaging/appimage/build-appimage.sh 0.2.6
-```
+Use one of these instead:
 
-Output: `zig-out/speedsx-<version>-x86_64.AppImage` (bundled SDL3 under `usr/lib`).
+- [Build from source](../../README.md#building-from-source) (`make release` on Linux/macOS)
+- [Flatpak](../flatpak/)
+- [Arch Linux (PKGBUILD)](../arch/PKGBUILD)

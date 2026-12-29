@@ -29,14 +29,13 @@ SpeedSX is not distributed as official prebuilt binaries from this repository. P
 | Method | Platform | Where |
 |--------|----------|--------|
 | **Build from source** | Linux, macOS, Windows | Below |
-| **Portable archive** | Linux / macOS / Windows | You build with `zig build release` — [PACKAGING.md](PACKAGING.md) |
-| **AppImage** | Linux x86_64 | [packaging/appimage/](packaging/appimage/) |
+| **make install** | Linux, macOS | [Makefile](Makefile) — [PACKAGING.md](PACKAGING.md) |
 | **Flatpak** | Linux | [packaging/flatpak/](packaging/flatpak/) |
 | **Arch Linux (AUR)** | Arch and derivatives | [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
 
 ## Building from source
 
-A local build links against **SDL3 on your machine** (pkg-config). SDL Zig bindings are vendored; no extra Zig packages are fetched at compile time. See [PACKAGING.md](PACKAGING.md) for portable archives and packager workflows.
+A local build links against **SDL3 on your machine** (pkg-config). SDL Zig bindings are vendored; no extra Zig packages are fetched at compile time. Packagers and advanced install paths: [PACKAGING.md](PACKAGING.md).
 
 ### 1. Install Zig
 
@@ -103,6 +102,16 @@ git clone https://github.com/dixiedream/speedsx.git
 cd speedsx
 zig build
 ./zig-out/bin/speedsx
+```
+
+On **Linux** and **macOS** you can use the [Makefile](Makefile) instead:
+
+```bash
+make              # same as zig build (ReleaseSafe by default)
+make release      # optimized, stripped binary
+make install PREFIX=$HOME/.local
+make test
+make smoke        # runs speedsx --version
 ```
 
 Output binary: `zig-out/bin/speedsx` (or `speedsx.exe` on Windows).
@@ -173,9 +182,9 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-This repository does not publish official binaries or automate GitHub Releases. Distribute builds via portable archives or community packaging — [PACKAGING.md](PACKAGING.md).
+This repository does not publish official binaries or automate GitHub Releases. Users build from source; community packages use the templates in [packaging/](packaging/) — [PACKAGING.md](PACKAGING.md).
 
-Before tagging, run `zig build test-core` locally.
+Before tagging, run `make test` (or `zig build test-core`) and `make smoke` if you built the app locally.
 
 ## Contributing
 
