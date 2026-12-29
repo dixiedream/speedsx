@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0
+- *Feat*: Kit chains new UI
+- *Feat*: AppImage releases
+- *Fix*: Minor stuff
+
 ## v0.4.1
 - *Breaking change*: Project updated to SDL3
 - *Breaking change*: No more bundled release. You should build on your own

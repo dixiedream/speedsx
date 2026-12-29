@@ -24,14 +24,16 @@ SpeedSX provides a graphical interface for editing Roland SPD-SX configurations 
 
 ## Installation
 
-SpeedSX is not distributed as official prebuilt binaries from this repository. Pick one of:
+Pick one of:
 
 | Method | Platform | Where |
 |--------|----------|--------|
+| **AppImage** | Linux (x86_64, aarch64) | [GitHub Releases](https://github.com/dixiedream/speedsx/releases) — [packaging/appimage/](packaging/appimage/) |
 | **Build from source** | Linux, macOS, Windows | Below |
 | **make install** | Linux, macOS | [Makefile](Makefile) — [PACKAGING.md](PACKAGING.md) |
-| **Flatpak** | Linux | [packaging/flatpak/](packaging/flatpak/) |
 | **Arch Linux (AUR)** | Arch and derivatives | [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD) |
+
+Release AppImages are built on **Ubuntu 26.04 LTS**; they target glibc from that release or newer.
 
 ## Building from source
 
@@ -182,9 +184,9 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-This repository does not publish official binaries or automate GitHub Releases. Users build from source; community packages use the templates in [packaging/](packaging/) — [PACKAGING.md](PACKAGING.md).
+Pushing a semver tag `vX.Y.Z` runs [`.github/workflows/release-appimage.yml`](.github/workflows/release-appimage.yml), which publishes **x86_64** and **aarch64** AppImages on GitHub Releases. Details: [PACKAGING.md](PACKAGING.md).
 
-Before tagging, run `make test` (or `zig build test-core`) and `make smoke` if you built the app locally.
+Before tagging, run `make test` (or `zig build test-core`) and `make smoke` if you built the app locally. Maintainers can dry-run the build with `make appimage VERSION=X.Y.Z` on Ubuntu 26.04+ Linux.
 
 ## Contributing
 

@@ -67,6 +67,55 @@ pub const pad_ctrl = &[_][]const u8{
     "PAD CHECK",
 };
 
+pub const me_fltr_preset = &[_][]const u8{
+    "Simple LPF",
+    "Simple BPF",
+    "Simple HPF",
+    "LPF + Sync mod",
+    "BPF + Sync mod",
+    "HPF + Sync mod",
+};
+
+pub const me_dly_preset = &[_][]const u8{
+    "Stereo normal",
+    "Stereo sync",
+    "Pan 1/4",
+    "Pan dotted eight",
+    "Pan double",
+};
+
+pub const me_sloop_preset = &[_][]const u8{
+    "Manual",
+    "Auto 1/4",
+    "Auto 1/8",
+    "Auto 1/16",
+    "Auto freerun",
+};
+
+pub const me_fx_type = &[_][]const u8{
+    "Thru",
+    "Stereo delay",
+    "Sync delay",
+    "Tape echo",
+    "Chorus",
+    "Flanger",
+    "Step flanger",
+    "Phaser",
+    "Step phaser",
+    "Eq",
+    "Compressor",
+    "Filter",
+    "Filter + drive",
+    "Isolator",
+    "Touch wah",
+    "Distortion",
+    "Ringmod",
+    "Pitchshift",
+    "Vibrato",
+    "Reverb",
+    "Slicer",
+};
+
 pub const meq_mid_freq = &[_][]const u8{
     "20.0Hz",
     "25.0Hz",
@@ -200,6 +249,10 @@ pub fn labelMeqMidFreq(value: u8) []const u8 {
     return tableLabel(meq_mid_freq, value);
 }
 
+pub fn labelMeFxType(value: u8) []const u8 {
+    return tableLabel(me_fx_type, value);
+}
+
 pub fn formatEqGainDb(buf: []u8, value: u8) []const u8 {
     if (value > 24) return "?";
     const db: i16 = @as(i16, value) - 12;
@@ -279,4 +332,11 @@ test "auto power off and system gain" {
 test "mid freq boundaries" {
     try std.testing.expectEqualStrings("20.0Hz", labelMeqMidFreq(0));
     try std.testing.expectEqualStrings("10.0kHz", labelMeqMidFreq(27));
+}
+
+test "master fx type labels" {
+    try std.testing.expectEqualStrings("Simple HPF", tableLabel(me_fltr_preset, 2));
+    try std.testing.expectEqualStrings("Pan 1/4", tableLabel(me_dly_preset, 2));
+    try std.testing.expectEqualStrings("Manual", tableLabel(me_sloop_preset, 0));
+    try std.testing.expectEqualStrings("Reverb", labelMeFxType(19));
 }

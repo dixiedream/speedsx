@@ -90,11 +90,35 @@ pub const SysPrm = struct {
     }
 };
 
+/// Internal storage: 0 = -12dB .. 12 = 0dB .. 24 = +12dB (1 dB steps).
+pub const meq_gain_center: u8 = 12;
+pub const meq_gain_min: u8 = 0;
+pub const meq_gain_max: u8 = 24;
+
+pub fn meqGainFromXml(db: i16) u8 {
+    const clamped = std.math.clamp(db, -12, 12);
+    return @intCast(clamped + 12);
+}
+
+pub fn meqGainToXml(index: u8) i8 {
+    const clamped = std.math.clamp(index, meq_gain_min, meq_gain_max);
+    return @intCast(@as(i16, clamped) - 12);
+}
+
+fn parseMeqGainFromElement(element: *const xml.XmlElement, name: []const u8, default: u8) u8 {
+    if (element.findChild(name)) |e| {
+        const raw = e.getInt(i16) orelse return default;
+        if (raw >= -12 and raw <= 12) return meqGainFromXml(raw);
+        if (raw >= 13 and raw <= 24) return @intCast(raw);
+    }
+    return default;
+}
+
 pub const MasterEffectPrm = struct {
-    meq_lo_gain: u8 = 0,
+    meq_lo_gain: u8 = meq_gain_center,
     meq_mid_freq: u8 = 17,
-    meq_mid_gain: u8 = 0,
-    meq_hi_gain: u8 = 0,
+    meq_mid_gain: u8 = meq_gain_center,
+    meq_hi_gain: u8 = meq_gain_center,
     fltr_preset: u8 = 0,
     dly_preset: u8 = 0,
     sloop_preset: u8 = 0,
@@ -245,10 +269,10 @@ fn readPrmBlock(element: *const xml.XmlElement, prefix: []const u8, dest: *[FX_B
 
 pub fn parseMasterEffectElement(element: *const xml.XmlElement) MasterEffectPrm {
     var me = MasterEffectPrm.init();
-    me.meq_lo_gain = getChildValue(element, "MEQLoGain", u8, me.meq_lo_gain);
+    me.meq_lo_gain = parseMeqGainFromElement(element, "MEQLoGain", me.meq_lo_gain);
     me.meq_mid_freq = getChildValue(element, "MEQMidFreq", u8, me.meq_mid_freq);
-    me.meq_mid_gain = getChildValue(element, "MEQMidGain", u8, me.meq_mid_gain);
-    me.meq_hi_gain = getChildValue(element, "MEQHiGain", u8, me.meq_hi_gain);
+    me.meq_mid_gain = parseMeqGainFromElement(element, "MEQMidGain", me.meq_mid_gain);
+    me.meq_hi_gain = parseMeqGainFromElement(element, "MEQHiGain", me.meq_hi_gain);
     me.fltr_preset = getChildValue(element, "FltrPreset", u8, me.fltr_preset);
     me.dly_preset = getChildValue(element, "DlyPreset", u8, me.dly_preset);
     me.sloop_preset = getChildValue(element, "SLoopPreset", u8, me.sloop_preset);
@@ -304,4 +328,36 @@ test "global sysparam parse fields" {
     try std.testing.expectEqual(@as(u8, 10), global.setup.midi_ch);
     try std.testing.expectEqual(@as(u8, 80), global.sys.click_level);
     try std.testing.expectEqual(@as(u8, 19), global.master_effect.fx_type);
+}
+
+test "meq gain xml conversion" {
+    try std.testing.expectEqual(@as(u8, 8), meqGainFromXml(-4));
+    try std.testing.expectEqual(@as(u8, 16), meqGainFromXml(4));
+    try std.testing.expectEqual(@as(u8, 12), meqGainFromXml(0));
+    try std.testing.expectEqual(@as(i8, -4), meqGainToXml(8));
+    try std.testing.expectEqual(@as(i8, 4), meqGainToXml(16));
+    try std.testing.expectEqual(@as(i8, 0), meqGainToXml(12));
+}
+
+test "parse master eq gains from signed dB xml" {
+    const snippet =
+        \\<MEfctPrm>
+        \\<MEQLoGain>-4</MEQLoGain>
+        \\<MEQMidGain>4</MEQMidGain>
+        \\<MEQHiGain>0</MEQHiGain>
+        \\</MEfctPrm>
+    ;
+    const global = try parseGlobalFromSysparamContent(std.testing.allocator, snippet);
+    const me = global.master_effect;
+    try std.testing.expectEqual(@as(u8, 8), me.meq_lo_gain);
+    try std.testing.expectEqual(@as(u8, 16), me.meq_mid_gain);
+    try std.testing.expectEqual(@as(u8, 12), me.meq_hi_gain);
+}
+
+test "parse legacy meq gain indices 13..24" {
+    const snippet =
+        \\<MEfctPrm><MEQLoGain>20</MEQLoGain></MEfctPrm>
+    ;
+    const global = try parseGlobalFromSysparamContent(std.testing.allocator, snippet);
+    try std.testing.expectEqual(@as(u8, 20), global.master_effect.meq_lo_gain);
 }
