@@ -39,12 +39,14 @@ pub const EditorUI = struct {
     selected_chain: u8 = 0,
     selected_chain_step: u8 = 0,
 
+    // Editor navigation
+    main_tab: types.EditorMainTab = .kit_editor,
+    global_category: types.GlobalSettingsCategory = .system,
+    global_trigger_pad: u8 = 0, // 0-8 = pads 1-9, 9-12 = ext 1-4
+
     // Panel visibility
     show_kit_browser: bool = true,
     show_sample_browser: bool = false,
-    show_settings: bool = false,
-    show_midi_config: bool = false,
-    show_kit_chain: bool = false,
     show_wave_list: bool = true,
     show_kit_list: bool = true,
     show_wave_editor: bool = false,
@@ -428,7 +430,8 @@ pub const EditorUI = struct {
 
     /// Handle mouse wheel scroll
     pub fn handleMouseWheel(self: *EditorUI, scroll_y: i32) void {
-        const scroll_speed: i32 = 28; // 2 items per scroll tick (14px per item)
+        const row_scroll = types.Layout.labeled_row_height;
+        const list_scroll = types.Layout.list_item_height;
 
         if (self.dropdown_popup.open) {
             const item_h: i32 = 20;
@@ -444,30 +447,54 @@ pub const EditorUI = struct {
 
         // If sample browser is open, handle its scrolling
         if (self.show_sample_browser and self.sample_browser.max_scroll > 0) {
-            self.sample_browser.scroll -= scroll_y * scroll_speed;
+            self.sample_browser.scroll -= scroll_y * list_scroll;
             self.sample_browser.scroll = std.math.clamp(self.sample_browser.scroll, 0, self.sample_browser.max_scroll);
             return;
         }
 
         // Check if mouse is over wave list
         if (self.isInBounds(self.scroll.wave_list_bounds)) {
-            self.scroll.wave_list_scroll -= scroll_y * scroll_speed;
+            self.scroll.wave_list_scroll -= scroll_y * list_scroll;
             self.scroll.wave_list_scroll = std.math.clamp(self.scroll.wave_list_scroll, 0, self.scroll.wave_list_max_scroll);
             return;
         }
 
         // Check if mouse is over kit list
         if (self.isInBounds(self.scroll.kit_list_bounds)) {
-            self.scroll.kit_list_scroll -= scroll_y * scroll_speed;
+            self.scroll.kit_list_scroll -= scroll_y * list_scroll;
             self.scroll.kit_list_scroll = std.math.clamp(self.scroll.kit_list_scroll, 0, self.scroll.kit_list_max_scroll);
             return;
         }
 
         // Check if mouse is over left panel
         if (self.isInBounds(self.scroll.left_panel_bounds)) {
-            self.scroll.left_panel_scroll -= scroll_y * scroll_speed;
+            self.scroll.left_panel_scroll -= scroll_y * row_scroll;
             self.scroll.left_panel_scroll = std.math.clamp(self.scroll.left_panel_scroll, 0, self.scroll.left_panel_max_scroll);
             return;
+        }
+
+        if (self.main_tab == .global_settings and self.isInBounds(self.scroll.global_settings_bounds)) {
+            self.scroll.global_settings_scroll -= scroll_y * row_scroll;
+            self.scroll.global_settings_scroll = std.math.clamp(self.scroll.global_settings_scroll, 0, self.scroll.global_settings_max_scroll);
+            return;
+        }
+
+        if (self.main_tab == .kit_chains) {
+            if (self.isInBounds(self.scroll.kit_chains_chain_bounds)) {
+                self.scroll.kit_chains_chain_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_chain_scroll = std.math.clamp(self.scroll.kit_chains_chain_scroll, 0, self.scroll.kit_chains_chain_max_scroll);
+                return;
+            }
+            if (self.isInBounds(self.scroll.kit_chains_steps_bounds)) {
+                self.scroll.kit_chains_steps_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_steps_scroll = std.math.clamp(self.scroll.kit_chains_steps_scroll, 0, self.scroll.kit_chains_steps_max_scroll);
+                return;
+            }
+            if (self.isInBounds(self.scroll.kit_chains_kits_bounds)) {
+                self.scroll.kit_chains_kits_scroll -= scroll_y * list_scroll;
+                self.scroll.kit_chains_kits_scroll = std.math.clamp(self.scroll.kit_chains_kits_scroll, 0, self.scroll.kit_chains_kits_max_scroll);
+                return;
+            }
         }
     }
 
@@ -510,10 +537,36 @@ pub const EditorUI = struct {
         };
     }
 
+    pub fn openU8ValueDropdown(
+        self: *EditorUI,
+        anchor_x: i32,
+        anchor_y: i32,
+        anchor_w: i32,
+        anchor_h: i32,
+        target: *u8,
+        min_val: u8,
+        max_val: u8,
+        mode: types.U8DropdownLabelMode,
+        option_labels: []const []const u8,
+    ) void {
+        const count: usize = switch (mode) {
+            .table => option_labels.len,
+            else => @as(usize, max_val - min_val) + 1,
+        };
+        self.openDropdown(.u8_value, anchor_x, anchor_y, anchor_w, anchor_h, count);
+        self.dropdown_popup.u8_target = target;
+        self.dropdown_popup.u8_min = min_val;
+        self.dropdown_popup.u8_max = max_val;
+        self.dropdown_popup.u8_label_mode = mode;
+        self.dropdown_popup.u8_option_labels = option_labels;
+    }
+
     pub fn closeDropdown(self: *EditorUI) void {
         self.dropdown_popup.open = false;
         self.dropdown_popup.field_id = .none;
         self.dropdown_popup.scroll = 0;
+        self.dropdown_popup.u8_target = null;
+        self.dropdown_popup.u8_option_labels = &.{};
     }
 
     pub fn openContextMenu(self: *EditorUI, pad_index: u8) void {
@@ -637,7 +690,7 @@ pub const EditorUI = struct {
 
     /// Check if any modal is blocking input
     pub fn isModalOpen(self: *const EditorUI) bool {
-        return self.show_sample_browser or self.show_midi_config or self.show_settings or self.show_kit_chain or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
+        return self.show_sample_browser or self.show_wave_editor or self.context_menu.open or self.dropdown_popup.open;
     }
 
     /// Set sample browser path
@@ -684,7 +737,7 @@ pub const EditorUI = struct {
         const sb = &self.sample_browser;
         if (sb.file_count == 0) return;
         const list_h: i32 = 240;
-        const item_h: i32 = 18;
+        const item_h: i32 = types.Layout.list_item_height;
         const total_items: i32 = @intCast(sb.file_count);
         const total_content_height = total_items * item_h;
         sb.max_scroll = @max(0, total_content_height - list_h);

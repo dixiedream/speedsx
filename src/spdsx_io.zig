@@ -10,6 +10,7 @@ const cli_xml = @import("cli/xml.zig");
 const cli_xml_writer = @import("cli/xml_writer.zig");
 const cli_encoding = @import("cli/encoding.zig");
 const cli_paths = @import("cli/paths.zig");
+const cli_sysparam = @import("cli/sysparam.zig");
 
 // UI models
 const models = @import("models.zig");
@@ -85,6 +86,8 @@ pub fn loadConfiguration(
     stats.chain_count = loadKitChains(allocator, io, actual_path, &project.kit_chain_library) catch 0;
 
     stats.tag_count = loadTagList(allocator, io, actual_path, &project.tag_library) catch 0;
+
+    loadGlobalSettings(allocator, io, actual_path, &project.global_settings);
 
     // Set file path to where configuration was loaded from
     project.setFilePath(actual_path);
@@ -251,6 +254,15 @@ fn loadKitChains(allocator: Allocator, io: std.Io, base_path: []const u8, librar
     }
 
     return count;
+}
+
+fn loadGlobalSettings(allocator: Allocator, io: std.Io, base_path: []const u8, global: *models.GlobalSettings) void {
+    var path_buf: [512]u8 = undefined;
+    const sysparam_path = cli_paths.getSysparamPath(&path_buf, base_path) orelse return;
+    if (!cli_paths.pathExists(io, sysparam_path)) return;
+
+    const parsed = cli_sysparam.parseGlobalSysparamFile(allocator, io, sysparam_path) catch return;
+    global.* = parsed;
 }
 
 fn convertCliTagToUiTag(allocator: Allocator, cli_tag: *const cli_types.TagListEntry, ui_tag: *models.TagEntry) void {
@@ -515,6 +527,8 @@ pub fn saveConfiguration(allocator: Allocator, io: std.Io, project: *const model
         const cli_tag = convertUiTagToCliTag(ui_tag);
         data_store.tags.insert(cli_tag) catch continue;
     }
+
+    data_store.global = project.global_settings;
 
     // Export using CLI xml_writer
     cli_xml_writer.exportConfiguration(io, &data_store, base_path, allocator) catch {

@@ -6,6 +6,8 @@ const Kit = types.Kit;
 const Wave = types.Wave;
 const TagListEntry = types.TagListEntry;
 const KitChain = types.KitChain;
+const sysparam = @import("sysparam.zig");
+const GlobalSysparam = sysparam.GlobalSysparam;
 
 pub const KitStorage = struct {
     kits: std.ArrayListUnmanaged(Kit),
@@ -315,6 +317,7 @@ pub const DataStore = struct {
     waves: WaveStorage,
     tags: TagStorage,
     kit_chains: KitChainStorage,
+    global: GlobalSysparam,
     allocator: Allocator,
 
     pub fn init(allocator: Allocator) DataStore {
@@ -323,6 +326,7 @@ pub const DataStore = struct {
             .waves = WaveStorage.init(allocator),
             .tags = TagStorage.init(allocator),
             .kit_chains = KitChainStorage.init(allocator),
+            .global = .init(),
             .allocator = allocator,
         };
     }

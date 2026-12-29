@@ -1,0 +1,23 @@
+# Maintainer: you <you@example.com>
+pkgname=speedsx
+pkgver=0.2.5
+pkgrel=1
+pkgdesc="Graphical editor for Roland SPD-SX configurations"
+arch=('x86_64' 'aarch64')
+url="https://github.com/dixiedream/speedsx"
+license=('MIT')
+depends=('sdl3')
+makedepends=('zig' 'pkgconf')
+source=("$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/speedsx-$pkgver"
+  zig build -Doptimize=ReleaseFast -Dstrip=true
+}
+
+package() {
+  cd "$srcdir/speedsx-$pkgver"
+  install -Dm755 zig-out/bin/speedsx "$pkgdir/usr/bin/speedsx"
+  install -Dm644 "$startdir/speedsx.desktop" "$pkgdir/usr/share/applications/speedsx.desktop"
+}

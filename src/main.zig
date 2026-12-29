@@ -8,8 +8,8 @@ const audio = @import("audio.zig");
 const user_config = @import("config.zig");
 
 const Config = struct {
-    window_width: i32 = 1100,
-    window_height: i32 = 720,
+    window_width: i32 = ui.Layout.design_width,
+    window_height: i32 = ui.Layout.design_height,
     title: [*:0]const u8 = "SpeedSX",
 };
 
@@ -17,11 +17,19 @@ const Config = struct {
 const TARGET_FPS: u64 = 60;
 const TARGET_FRAME_MS: u64 = 1000 / TARGET_FPS;
 
+fn refreshLogicalPresentation(renderer: *c.SDL_Renderer) void {
+    _ = c.SDL_SetRenderLogicalPresentation(
+        renderer,
+        ui.Layout.design_width,
+        ui.Layout.design_height,
+        c.SDL_LOGICAL_PRESENTATION_STRETCH,
+    );
+}
+
 const App = struct {
     window: *c.SDL_Window,
     project: models.Project,
     editor_ui: ui.EditorUI,
-    midi_config: models.MidiConfig,
     config: Config,
     renderer: ui.Renderer,
     running: bool,
@@ -39,7 +47,6 @@ const App = struct {
             .window = window,
             .project = models.Project.init(),
             .editor_ui = ui.EditorUI.init(),
-            .midi_config = models.MidiConfig{},
             .config = Config{},
             .renderer = ui.Renderer.init(sdl_renderer),
             .running = true,
@@ -115,7 +122,7 @@ pub fn main(init: std.process.Init) !void {
         config.title,
         config.window_width,
         config.window_height,
-        c.SDL_WINDOW_RESIZABLE,
+        c.SDL_WINDOW_RESIZABLE | c.SDL_WINDOW_HIGH_PIXEL_DENSITY,
     ) orelse {
         std.debug.print("SDL_CreateWindow failed: {s}\n", .{c.SDL_GetError()});
         return error.WindowCreationFailed;
@@ -131,6 +138,7 @@ pub fn main(init: std.process.Init) !void {
 
     _ = c.SDL_SetRenderVSync(sdl_renderer, 1);
     _ = c.SDL_SetRenderDrawBlendMode(sdl_renderer, c.SDL_BLENDMODE_BLEND);
+    refreshLogicalPresentation(sdl_renderer);
 
     var app = App.init(window, sdl_renderer, allocator, io);
     defer app.deinit();
@@ -159,9 +167,13 @@ pub fn main(init: std.process.Init) !void {
 
         // Handle events
         while (c.SDL_PollEvent(&event)) {
+            _ = c.SDL_ConvertEventToRenderCoordinates(sdl_renderer, &event);
             switch (event.type) {
                 c.SDL_EVENT_QUIT => {
                     app.running = false;
+                },
+                c.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED, c.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => {
+                    refreshLogicalPresentation(sdl_renderer);
                 },
                 c.SDL_EVENT_MOUSE_MOTION => {
                     app.editor_ui.input.mouse_x = @intFromFloat(event.motion.x);
@@ -227,13 +239,8 @@ pub fn main(init: std.process.Init) !void {
         // Update
         update(&app, delta);
 
-        // Get window size
-        var width: c_int = 0;
-        var height: c_int = 0;
-        _ = c.SDL_GetWindowSize(window, &width, &height);
-
-        // Draw
-        draw(&app, width, height);
+        // Draw in logical design coordinates (SDL stretches to the physical window).
+        draw(&app, ui.Layout.design_width, ui.Layout.design_height);
 
         applyTextFieldUnfocusIfNeeded(&app);
         syncSdlTextInput(&app);
@@ -603,12 +610,8 @@ fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
                 app.editor_ui.closeContextMenu();
             } else if (app.editor_ui.show_sample_browser) {
                 app.editor_ui.closeSampleBrowser();
-            } else if (app.editor_ui.show_midi_config) {
-                app.editor_ui.show_midi_config = false;
-            } else if (app.editor_ui.show_settings) {
-                app.editor_ui.show_settings = false;
-            } else if (app.editor_ui.show_kit_chain) {
-                app.editor_ui.show_kit_chain = false;
+            } else if (app.editor_ui.main_tab == .kit_chains) {
+                app.editor_ui.main_tab = .kit_editor;
             }
         },
         c.SDLK_S => {
@@ -661,10 +664,10 @@ fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
             }
         },
         c.SDLK_F1 => {
-            app.editor_ui.show_settings = !app.editor_ui.show_settings;
-        },
-        c.SDLK_F2 => {
-            app.editor_ui.show_midi_config = !app.editor_ui.show_midi_config;
+            app.editor_ui.main_tab = if (app.editor_ui.main_tab == .kit_editor)
+                .global_settings
+            else
+                .kit_editor;
         },
         c.SDLK_F3 => {
             if (app.editor_ui.show_sample_browser) {
@@ -674,7 +677,7 @@ fn handleKeyDown(app: *App, key: c.SDL_Keycode, mod: c.SDL_Keymod) void {
             }
         },
         c.SDLK_F4 => {
-            app.editor_ui.show_kit_chain = !app.editor_ui.show_kit_chain;
+            app.editor_ui.main_tab = .kit_chains;
         },
         // Number keys for pad triggers (play sample + visual flash)
         c.SDLK_1, c.SDLK_KP_1 => playPadSample(app, 0),
@@ -1137,51 +1140,60 @@ fn draw(app: *App, width: c_int, height: c_int) void {
     const L = ui.Layout;
     const content_y = L.content_y;
 
-    const kit = app.project.currentKit();
-    const pad = kit.getPad(app.editor_ui.selected_pad);
-    ui.processDropdownPopupInput(&app.editor_ui, kit, pad);
+    const main_view_h = L.mainViewHeight(height);
 
-    // Left panel: Kit Settings (Kit, Main, Mode, Sub, MIDI sections) - scrollable
-    const left_panel_height = height - content_y - L.status_bar_height - L.file_bar_height - 20;
-    ui.drawKitSettingsPanel(r, &app.editor_ui, L.left_panel_x, content_y + 8, left_panel_height, app.project.currentKit(), app.project.currentKit().getPad(app.editor_ui.selected_pad));
+    if (app.editor_ui.main_tab == .global_settings) {
+        ui.processU8ValueDropdownInput(&app.editor_ui);
+        ui.drawGlobalSettingsPanel(r, &app.editor_ui, 8, content_y, width - 16, main_view_h, &app.project);
+    } else if (app.editor_ui.main_tab == .kit_chains) {
+        ui.drawKitChainsPanel(r, &app.editor_ui, 8, content_y, width - 16, main_view_h, &app.project);
+    } else {
+        const kit = app.project.currentKit();
+        const pad = kit.getPad(app.editor_ui.selected_pad);
+        ui.processDropdownPopupInput(&app.editor_ui, kit, pad);
 
-    // Center: Pad grid
-    const grid_x = L.left_panel_width + L.grid_offset_x;
-    const grid_y = content_y + L.grid_offset_y;
-    ui.drawPadGrid(r, &app.editor_ui, grid_x, grid_y, app.project.currentKit());
+        const left_panel_height = main_view_h - 8;
+        ui.drawKitSettingsPanel(r, &app.editor_ui, L.left_panel_x, content_y + 8, left_panel_height, app.project.currentKit(), app.project.currentKit().getPad(app.editor_ui.selected_pad));
 
-    // Auxiliary pads section (triggers & footswitches) below main pad grid
-    const aux_section_y = grid_y + L.pad_grid_height;
-    ui.drawAuxPadSection(r, &app.editor_ui, grid_x, aux_section_y, app.project.currentKit());
+        const grid_x = L.left_panel_width + L.grid_offset_x;
+        const grid_y = content_y + L.grid_offset_y;
+        ui.drawPadGrid(r, &app.editor_ui, grid_x, grid_y, app.project.currentKit());
 
-    // Right side panels
-    const right_panel_x = grid_x + L.pad_grid_width + L.right_panel_gap;
+        const aux_section_y = grid_y + L.pad_grid_height;
+        ui.drawAuxPadSection(r, &app.editor_ui, grid_x, aux_section_y, app.project.currentKit());
 
-    // Wave list panel
-    if (app.editor_ui.show_wave_list) {
-        ui.drawWaveListPanel(r, &app.editor_ui, right_panel_x, content_y + 8, &app.project);
+        const kit_list_x = width - L.right_margin - L.kit_list_width;
+        const wave_list_x = kit_list_x - L.wave_kit_column_gap - L.wave_list_width;
+        const action_block_x = wave_list_x;
+        const action_block_w = L.wave_list_width + L.wave_kit_column_gap + L.kit_list_width;
+
+        const panels_top = content_y + 8;
+        const list_panel_h = main_view_h - 8 - L.kitActionButtonsBlockHeight();
+
+        if (app.editor_ui.show_wave_list) {
+            ui.drawWaveListPanel(r, &app.editor_ui, wave_list_x, panels_top, list_panel_h, &app.project);
+        }
+
+        if (app.editor_ui.show_kit_list) {
+            ui.drawKitListPanel(r, &app.editor_ui, kit_list_x, panels_top, list_panel_h, &app.project);
+        }
+
+        const action_y = panels_top + list_panel_h + L.row_gap;
+        const action_result = ui.drawActionButtons(r, &app.editor_ui, action_block_x, action_y, action_block_w, &app.project);
+        if (action_result.play_sample) {
+            playCurrentPadSample(app);
+        }
+        if (action_result.stop_sample) {
+            app.audio_player.stop();
+        }
+        if (action_result.delete_wave) {
+            deleteWave(app, action_result.wave_to_delete);
+        }
     }
 
-    // Kit list panel
-    const kit_list_x = right_panel_x + L.kit_list_width;
-    if (app.editor_ui.show_kit_list) {
-        ui.drawKitListPanel(r, &app.editor_ui, kit_list_x, content_y + 8, &app.project);
-    }
-
-    // Action buttons (right side, below kit list)
-    const action_result = ui.drawActionButtons(r, &app.editor_ui, right_panel_x, content_y + L.action_buttons_y, &app.project);
-    if (action_result.play_sample) {
-        playCurrentPadSample(app);
-    }
-    if (action_result.stop_sample) {
-        app.audio_player.stop();
-    }
-    if (action_result.delete_wave) {
-        deleteWave(app, action_result.wave_to_delete);
-    }
-
-    // File bar at bottom (with Open/Reload/Save)
+    // File bar at bottom; status bar stacked directly above it (not overlapping).
     const file_bar_y = height - L.file_bar_height;
+    const status_bar_y = file_bar_y - L.status_bar_height;
     const file_action = ui.drawFileBar(r, &app.editor_ui, 0, file_bar_y, width, &app.project);
     if (file_action.needs_open) {
         // Return to startup screen to select a different folder
@@ -1194,8 +1206,7 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         saveProject(app);
     }
 
-    // Status bar
-    ui.drawStatusBar(r, height - L.status_bar_height, width, &app.project, &app.editor_ui);
+    ui.drawStatusBar(r, status_bar_y, width, &app.project, &app.editor_ui);
 
     // Modals
     const center_x = @divFloor(width, 2);
@@ -1219,21 +1230,6 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         if (sample_action.close) {
             app.editor_ui.closeSampleBrowser();
             app.audio_player.stop();
-        }
-    }
-
-    if (app.editor_ui.show_midi_config) {
-        ui.drawMidiConfig(r, &app.editor_ui, center_x, center_y, &app.midi_config);
-    }
-
-    if (app.editor_ui.show_settings) {
-        ui.drawSettings(r, &app.editor_ui, center_x, center_y, &app.project);
-    }
-
-    if (app.editor_ui.show_kit_chain) {
-        const chain_action = ui.drawKitChainEditor(r, &app.editor_ui, center_x, center_y, &app.project);
-        if (chain_action.close) {
-            app.editor_ui.show_kit_chain = false;
         }
     }
 
@@ -1263,11 +1259,18 @@ fn draw(app: *App, width: c_int, height: c_int) void {
         }
     }
 
-    // Value picker popups (pad/kit enum fields)
-    ui.drawDropdownPopup(r, &app.editor_ui, kit, pad);
+    if (app.editor_ui.main_tab == .global_settings) {
+        var global_dropdown_buf: [48]u8 = undefined;
+        ui.drawU8ValueDropdownPopup(r, &app.editor_ui, &global_dropdown_buf);
+    } else if (app.editor_ui.main_tab == .kit_editor) {
+        const kit = app.project.currentKit();
+        const pad = kit.getPad(app.editor_ui.selected_pad);
+        // Value picker popups (pad/kit enum fields)
+        ui.drawDropdownPopup(r, &app.editor_ui, kit, pad);
 
-    // Draw context menus (on top of most elements)
-    _ = ui.drawPadContextMenu(r, &app.editor_ui, kit);
+        // Draw context menus (on top of most elements)
+        _ = ui.drawPadContextMenu(r, &app.editor_ui, kit);
+    }
 
     // Wave context menu
     const wave_menu_action = ui.drawWaveContextMenu(r, &app.editor_ui, &app.project);
