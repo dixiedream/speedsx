@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0
+- *Breaking change*: Project updated to SDL3
+- *Breaking change*: No more bundled release. You should build on your own
+- *Feat*: UI refacing and refactoring
+- *Feat*: Full global settings edit
+- *Feat*: Wave Play sample
+- *Fix*: Minor stuff
+
 ## v0.3.0
 - External triggers sub wav support
 - Keyboard shortcuts improvements

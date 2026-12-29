@@ -173,7 +173,7 @@ SDL3 Zig bindings live under [`src/bindings/sdl3.zig`](src/bindings/sdl3.zig). T
 
 ## Releasing
 
-This repository does not publish official binaries or automate GitHub Releases. Maintainers may use semver tags (`vX.Y.Z`) for their own bookkeeping; distribute builds via portable archives or community packaging — [PACKAGING.md](PACKAGING.md).
+This repository does not publish official binaries or automate GitHub Releases. Distribute builds via portable archives or community packaging — [PACKAGING.md](PACKAGING.md).
 
 Before tagging, run `zig build test-core` locally.
 
