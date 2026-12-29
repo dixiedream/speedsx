@@ -82,7 +82,7 @@ fn isVisible(elem_y: i32, elem_h: i32, view_y: i32, view_h: i32) bool {
     return elem_y + elem_h > view_y and elem_y < view_y + view_h;
 }
 
-fn drawPrmBlock(r: *Renderer, ui: *EditorUI, x: i32, y: *i32, field_w: i32, label: []const u8, typ: *u8, prms: *[cli_sysparam.FX_BLOCK_PRM_COUNT]u8, view_y: i32, view_h: i32, val_buf: *[32]u8) void {
+fn drawPrmBlock(r: *Renderer, ui: *EditorUI, x: i32, y: *i32, field_w: i32, label: []const u8, typ: *u8, prms: *[cli_sysparam.FX_BLOCK_PRM_COUNT]u8, view_y: i32, view_h: i32, val_buf: *[32]u8, type_table: ?[]const []const u8) void {
     const block_y = y.*;
     const block_title_h = types.Layout.font_line_small + 4;
     if (isVisible(block_y, block_title_h, view_y, view_h)) {
@@ -90,7 +90,11 @@ fn drawPrmBlock(r: *Renderer, ui: *EditorUI, x: i32, y: *i32, field_w: i32, labe
     }
     y.* += block_title_h;
     if (isVisible(y.*, row_h, view_y, view_h)) {
-        drawStepperField(r, ui, x, y.*, field_w, "Type", typ, 0, 127, .level, val_buf);
+        if (type_table) |table| {
+            drawTableDropdown(r, ui, x, y.*, field_w, "Type", typ, table);
+        } else {
+            drawStepperField(r, ui, x, y.*, field_w, "Type", typ, 0, 127, .level, val_buf);
+        }
     }
     y.* += row_h;
     var i: usize = 0;
@@ -324,16 +328,16 @@ fn drawCategoryContent(
             y.* += row_h;
             if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "High Gain", &me.meq_hi_gain, 0, 24, .eq_gain_db, &val_buf);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "Filter Preset", &me.fltr_preset, 0, 8, .preset_index, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Filter Preset", &me.fltr_preset, labels.me_fltr_preset);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "Delay Preset", &me.dly_preset, 0, 8, .preset_index, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "Delay Preset", &me.dly_preset, labels.me_dly_preset);
             y.* += row_h;
-            if (isVisible(y.*, row_h, view_y, view_h)) drawRangeDropdown(r, ui, x, y.*, field_w, "SLoop Preset", &me.sloop_preset, 0, 8, .preset_index, &val_buf);
+            if (isVisible(y.*, row_h, view_y, view_h)) drawTableDropdown(r, ui, x, y.*, field_w, "SLoop Preset", &me.sloop_preset, labels.me_sloop_preset);
             y.* += row_h;
-            drawPrmBlock(r, ui, x, y, field_w, "Filter", &me.fltr_type, &me.fltr_prm, view_y, view_h, &val_buf);
-            drawPrmBlock(r, ui, x, y, field_w, "Delay", &me.dr_type, &me.dr_prm, view_y, view_h, &val_buf);
-            drawPrmBlock(r, ui, x, y, field_w, "Spatial", &me.sp_type, &me.sp_prm, view_y, view_h, &val_buf);
-            drawPrmBlock(r, ui, x, y, field_w, "Main FX", &me.fx_type, &me.fx_prm, view_y, view_h, &val_buf);
+            drawPrmBlock(r, ui, x, y, field_w, "Filter", &me.fltr_type, &me.fltr_prm, view_y, view_h, &val_buf, labels.me_fltr_preset);
+            drawPrmBlock(r, ui, x, y, field_w, "Delay", &me.dr_type, &me.dr_prm, view_y, view_h, &val_buf, labels.me_dly_preset);
+            drawPrmBlock(r, ui, x, y, field_w, "Spatial", &me.sp_type, &me.sp_prm, view_y, view_h, &val_buf, null);
+            drawPrmBlock(r, ui, x, y, field_w, "Main FX", &me.fx_type, &me.fx_prm, view_y, view_h, &val_buf, labels.me_fx_type);
         },
     }
 }
